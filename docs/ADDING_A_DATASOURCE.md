@@ -1,0 +1,1 @@
+Checklist: add JSON → validate → test import → PR

@@ -1,0 +1,1 @@
+“Trusted Location” user workflow + SharePoint sync path concept

@@ -1,0 +1,46 @@
+name: Lint Config
+
+on:
+  pull_request:
+    paths:
+      - "config/**/*.json"
+      - "scripts/validate_configs.ps1"
+      - ".github/workflows/lint-config.yml"
+  push:
+    branches: [ "main" ]
+    paths:
+      - "config/**/*.json"
+      - "scripts/validate_configs.ps1"
+
+jobs:
+  validate-json:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate JSON parses
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $files = Get-ChildItem -Path "config" -Recurse -Filter "*.json"
+          if ($files.Count -eq 0) { throw "No JSON files found under config/" }
+
+          foreach ($f in $files) {
+            try {
+              Get-Content $f.FullName -Raw | ConvertFrom-Json | Out-Null
+              Write-Host "OK:" $f.FullName
+            } catch {
+              Write-Error ("Invalid JSON: " + $f.FullName)
+              throw
+            }
+          }
+
+      - name: Run optional schema checks (if script exists)
+        shell: pwsh
+        run: |
+          if (Test-Path "scripts/validate_configs.ps1") {
+            ./scripts/validate_configs.ps1
+          } else {
+            Write-Host "No validate_configs.ps1 found; skipping."
+          }
