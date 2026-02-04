@@ -1,0 +1,14 @@
+# Keep VBA exports stable across machines (Windows-friendly line endings)
+*.bas text eol=crlf
+*.cls text eol=crlf
+*.frm text eol=crlf
+
+# JSON / markdown can stay LF
+*.json text eol=lf
+*.md   text eol=lf
+
+# Treat Excel files as binary (even if ignored)
+*.xlsm binary
+*.xlam binary
+*.xlsx binary
+*.xltx binary
