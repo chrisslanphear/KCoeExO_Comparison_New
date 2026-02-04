@@ -1,0 +1,13 @@
+{
+  "Fields": [
+    "ClientName",
+    "Address1",
+    "City",
+    "State",
+    "Zip",
+    "TaxId",
+    "RecordId",
+    "ServiceType",
+    "SourceSystem"
+  ]
+}

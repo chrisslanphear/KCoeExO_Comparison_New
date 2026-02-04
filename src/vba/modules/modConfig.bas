@@ -1,0 +1,75 @@
+Attribute VB_Name = "modConfig"
+Option Explicit
+
+Public Function modConfig_LoadJsonFile(ByVal path As String) As Variant
+    Dim fso As Object, ts As Object, content As String
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set ts = fso.OpenTextFile(path, 1, False)
+    content = ts.ReadAll
+    ts.Close
+    Set modConfig_LoadJsonFile = Json_Parse(content)
+End Function
+
+Public Function modConfig_LoadHeaderSynonyms(ByVal rootPath As String) As Object
+    Dim path As String
+    Dim json As Variant
+    Dim dict As Object
+    Dim key As Variant
+    path = rootPath & "\header_synonyms.json"
+    Set dict = CreateObject("Scripting.Dictionary")
+    Set json = modConfig_LoadJsonFile(path)
+    If TypeName(json) = "Dictionary" Then
+        For Each key In json.Keys
+            dict(modUtils_NormalizeHeader(CStr(key))) = modUtils_NormalizeHeader(CStr(json(key)))
+        Next key
+    End If
+    Set modConfig_LoadHeaderSynonyms = dict
+End Function
+
+Public Function modConfig_LoadSourceConfig(ByVal rootPath As String, ByVal SourceId As String) As Object
+    Dim path As String
+    path = rootPath & "\sources\" & SourceId & ".json"
+    Set modConfig_LoadSourceConfig = modConfig_LoadJsonFile(path)
+End Function
+
+Public Function modConfig_GetValue(ByVal obj As Variant, ByVal key As String, Optional ByVal defaultValue As Variant) As Variant
+    If TypeName(obj) = "Dictionary" Then
+        If obj.Exists(key) Then
+            If IsObject(obj(key)) Then
+                Set modConfig_GetValue = obj(key)
+            Else
+                modConfig_GetValue = obj(key)
+            End If
+        Else
+            modConfig_GetValue = defaultValue
+        End If
+    Else
+        modConfig_GetValue = defaultValue
+    End If
+End Function
+
+Public Function modConfig_GetString(ByVal obj As Variant, ByVal key As String, Optional ByVal defaultValue As String = "") As String
+    Dim v As Variant
+    v = modConfig_GetValue(obj, key, defaultValue)
+    modConfig_GetString = CStr(v)
+End Function
+
+Public Function modConfig_GetObject(ByVal obj As Variant, ByVal key As String) As Object
+    If TypeName(obj) = "Dictionary" Then
+        If obj.Exists(key) Then
+            If IsObject(obj(key)) Then
+                Set modConfig_GetObject = obj(key)
+            End If
+        End If
+    End If
+End Function
+
+Public Function modConfig_GetCollection(ByVal obj As Variant, ByVal key As String) As Collection
+    If TypeName(obj) = "Dictionary" Then
+        If obj.Exists(key) Then
+            If IsObject(obj(key)) Then
+                Set modConfig_GetCollection = obj(key)
+            End If
+        End If
+    End If
+End Function

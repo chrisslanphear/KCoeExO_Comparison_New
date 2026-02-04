@@ -1,1 +1,14 @@
-Checklist: add JSON → validate → test import → PR
+Add a Data Source (JSON Config)
+
+Steps
+1. Copy an existing config in `config/sources/` and rename it (e.g., `SourceC.json`).
+2. Update `SourceId`, `DisplayName`, and `FileSpec` to match the incoming file.
+3. Map columns in `ColumnMapping` using `SourceHeaders`.
+4. Add `FieldOverrides` if the source should always tag `ServiceType` or `SourceSystem`.
+5. Test by running `LaunchClientMatcher` and selecting the new `SourceId`.
+
+Validation checklist
+- Headers normalize correctly (uppercase + trim + A–Z/0–9 only).
+- Required fields are present and mapped.
+- Tax ID never writes raw values to output tables.
+- Match results appear in `tbl_MatchResults` and run metadata in `tbl_RunHistory`.

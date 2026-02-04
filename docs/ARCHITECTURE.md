@@ -1,0 +1,41 @@
+ClientMatcher Architecture
+
+Overview
+- Entry points: `LaunchClientMatcher`, `InitializeWorkbook`, `RunAndWriteOutputs`.
+- Core engine: import > normalize > key build > match > write outputs.
+- Storage seam: `RunStoreWorkbook` hides table I/O behind methods.
+
+Data flow
+1. Load config and header synonyms.
+2. Import external file (CSV or XLSX) to array.
+3. Read internal table (ListObject) to array.
+4. Normalize fields and build keys.
+5. Match (exact-first, optional fuzzy).
+6. Write results and run history to canonical tables.
+
+Table schemas
+tbl_MatchResults
+- RunId
+- InternalSourceId, InternalRecordId, InternalName, InternalAddress, InternalCity, InternalState, InternalZip5, InternalTaxIdMasked
+- ExternalSourceId, ExternalRecordId, ExternalName, ExternalAddress, ExternalCity, ExternalState, ExternalZip5, ExternalTaxIdMasked
+- MatchReason, MatchScore, KeysUsed, IsPrimaryMatch, Notes
+
+tbl_RunHistory
+- RunId, RunTimestamp
+- InternalTableName, ExternalSourceId, ExternalFileName
+- InternalCount, ExternalCount
+- MatchedCount, AmbiguousCount, NoMatchCount
+- DurationSeconds, Mode
+
+tbl_Baseline
+- InternalCombinedKey, ExternalSourceId
+- LastRunId, LastRunTimestamp
+- LastMatchStatus, LastMatchReason, LastMatchScore
+
+tbl_Log
+- Timestamp, Level, Component, Message, Details, RunId
+
+Assumptions
+- Internal table headers are discoverable via global header synonyms.
+- CSV parsing is minimal and intended for standard delimited files.
+- Tax ID is optional and masked; raw digits never write to sheets.
