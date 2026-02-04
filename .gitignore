@@ -28,6 +28,8 @@ dist/
 *.xlsx
 *.xltx
 *.zip
+*.csv
+
 
 ############################################
 # Logs / local outputs
