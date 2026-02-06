@@ -9,3 +9,4 @@ Notes
 - This add-in assumes a user-managed Trusted Location; do not rely on IT/GPO being available.
 - The add-in reads configs from a `config` folder next to the workbook or add-in unless a custom path is provided in `RunSpec.ConfigRootPath`.
 - Non-technical users should start with the `ClientMatcher_Launcher` sheet and follow its steps.
+- Monthly internal data should be loaded via the launcher using a CSV or XLSX file.

@@ -24,6 +24,12 @@ Launcher UI
 - `InitializeWorkbook` creates/refreshes the launcher sheet.
 - Users select Internal Table, SourceId, external file, and mode, then click Run.
 
+Internal file import
+- Users load monthly internal data from a CSV or XLSX file.
+- Internal data is stored in a visible sheet (`ClientMatcher_Internal`) for audit purposes.
+- A temp table (`tbl_InternalImported`) is created each run and used as the internal source.
+- Run history includes internal file name and timestamp.
+
 Table schemas
 tbl_MatchResults
 - RunId

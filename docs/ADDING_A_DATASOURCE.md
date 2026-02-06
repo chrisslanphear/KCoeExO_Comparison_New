@@ -17,3 +17,7 @@ Validation behavior
 - If required columns are missing, the run stops immediately.
 - A friendly message is shown to the user with the missing fields.
 - The details are logged to `tbl_Log` for support review.
+
+Internal data requirements
+- Internal data must include: ClientName, Address1, City, State, Zip.
+- Internal data is loaded from CSV/XLSX via the launcher.

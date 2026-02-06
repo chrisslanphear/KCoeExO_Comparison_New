@@ -69,6 +69,23 @@ Public Sub modValidation_CheckInternalWarnings(ByRef headerMap As Object, ByRef 
     If Not headerMap.Exists("ZIP") Then warnings.Add "Internal table is missing Zip."
 End Sub
 
+Public Function modValidation_CheckInternalRequiredStrict(ByRef headerMap As Object, ByRef missingList As String) As Boolean
+    Dim missing As Collection
+    Set missing = New Collection
+    If Not headerMap.Exists("CLIENTNAME") Then missing.Add "ClientName"
+    If Not headerMap.Exists("ADDRESS1") Then missing.Add "Address1"
+    If Not headerMap.Exists("CITY") Then missing.Add "City"
+    If Not headerMap.Exists("STATE") Then missing.Add "State"
+    If Not headerMap.Exists("ZIP") Then missing.Add "Zip"
+
+    If missing.Count > 0 Then
+        missingList = JoinCollection(missing, ", ")
+        modValidation_CheckInternalRequiredStrict = False
+    Else
+        modValidation_CheckInternalRequiredStrict = True
+    End If
+End Function
+
 Private Function JoinCollection(ByRef col As Collection, ByVal sep As String) As String
     Dim i As Long
     Dim parts() As String

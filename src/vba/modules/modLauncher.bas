@@ -23,40 +23,75 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("A1").Value2 = "ClientMatcher Launcher"
     ws.Range("A2").Value2 = "1) Select internal table and source. 2) Choose file. 3) Run."
 
-    ws.Range("A4").Value2 = "Internal Table"
-    ws.Range("A5").Value2 = "SourceId"
-    ws.Range("A6").Value2 = "External File"
-    ws.Range("A7").Value2 = "Mode"
+    ws.Range("A4").Value2 = "Internal File"
+    ws.Range("A5").Value2 = "Internal Table"
+    ws.Range("A6").Value2 = "External Source"
+    ws.Range("A7").Value2 = "External File"
+    ws.Range("A8").Value2 = "Mode"
 
     ws.Range("B4").Value2 = ""
     ws.Range("B5").Value2 = ""
     ws.Range("B6").Value2 = ""
-    ws.Range("B7").Value2 = "EXACT"
+    ws.Range("B7").Value2 = ""
+    ws.Range("B8").Value2 = "EXACT"
 
-    ws.Range("D6").Value2 = "Browse..."
-    ws.Range("D8").Value2 = "Run"
+    ws.Range("D4").Value2 = "Browse..."
+    ws.Range("D5").Value2 = "Load"
+    ws.Range("D7").Value2 = "Browse..."
+    ws.Range("D9").Value2 = "Run"
 
-    ws.Range("A9").Value2 = "Status"
-    ws.Range("B9").Value2 = "Ready"
+    ws.Range("A10").Value2 = "Status"
+    ws.Range("B10").Value2 = "Ready"
 
     ws.Columns("A:D").ColumnWidth = 28
     ws.Range("A1").Font.Bold = True
     ws.Range("A1").Font.Size = 14
     ws.Range("A2").Font.Italic = True
-    ws.Range("A4:A7").Font.Bold = True
-    ws.Range("A9").Font.Bold = True
+    ws.Range("A4:A8").Font.Bold = True
+    ws.Range("A10").Font.Bold = True
 
     ApplyDropdowns ws
     AddButtons ws
 End Sub
 
-Public Sub modLauncher_SelectFile()
+Public Sub modLauncher_SelectInternalFile()
     Dim fd As FileDialog
     Set fd = Application.FileDialog(msoFileDialogFilePicker)
-    fd.Title = "Select external file"
+    fd.Title = "Select internal file (CSV or XLSX)"
     fd.AllowMultiSelect = False
     If fd.Show <> -1 Then Exit Sub
-    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B6").Value2 = fd.SelectedItems(1)
+    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B4").Value2 = fd.SelectedItems(1)
+End Sub
+
+Public Sub modLauncher_SelectExternalFile()
+    Dim fd As FileDialog
+    Set fd = Application.FileDialog(msoFileDialogFilePicker)
+    fd.Title = "Select external file (CSV or XLSX)"
+    fd.AllowMultiSelect = False
+    If fd.Show <> -1 Then Exit Sub
+    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B7").Value2 = fd.SelectedItems(1)
+End Sub
+
+Public Sub modLauncher_LoadInternal()
+    Dim ws As Worksheet
+    Set ws = ActiveWorkbook.Worksheets(LAUNCHER_SHEET)
+
+    Dim filePath As String
+    filePath = Trim$(CStr(ws.Range("B4").Value2))
+    Dim configRoot As String
+    configRoot = modUtils_GetConfigRoot(New RunSpec)
+
+    Dim tableName As String, fileName As String, userMsg As String
+    Dim fileTs As Date
+    ws.Range("B10").Value2 = "Loading internal data..."
+    If modInternalImport_LoadInternalFile(filePath, configRoot, tableName, fileName, fileTs, userMsg) Then
+        ws.Range("B5").Value2 = tableName
+        ws.Range("B10").Value2 = "Internal data loaded: " & fileName
+    Else
+        ws.Range("B10").Value2 = "Internal load failed."
+        MsgBox userMsg, vbExclamation, "ClientMatcher"
+        modLogger_Log LogWarn, "InternalImport", userMsg, "File=" & filePath
+    End If
 End Sub
 
 Public Sub modLauncher_Run()
@@ -65,31 +100,34 @@ Public Sub modLauncher_Run()
 
     Dim spec As RunSpec
     Set spec = New RunSpec
-    spec.InternalTableName = Trim$(CStr(ws.Range("B4").Value2))
-    spec.ExternalSourceId = Trim$(CStr(ws.Range("B5").Value2))
-    spec.ExternalFilePath = Trim$(CStr(ws.Range("B6").Value2))
-    spec.Mode = Trim$(CStr(ws.Range("B7").Value2))
+    spec.InternalTableName = Trim$(CStr(ws.Range("B5").Value2))
+    spec.InternalFilePath = Trim$(CStr(ws.Range("B4").Value2))
+    If Len(spec.InternalFilePath) > 0 Then spec.InternalFileTimestamp = FileDateTime(spec.InternalFilePath)
+    spec.ExternalSourceId = Trim$(CStr(ws.Range("B6").Value2))
+    spec.ExternalFilePath = Trim$(CStr(ws.Range("B7").Value2))
+    spec.Mode = Trim$(CStr(ws.Range("B8").Value2))
 
-    ws.Range("B9").Value2 = "Running..."
+    If Len(spec.InternalTableName) = 0 Then
+        MsgBox "Please load internal data before running.", vbExclamation, "ClientMatcher"
+        Exit Sub
+    End If
+
+    ws.Range("B10").Value2 = "Running..."
     Dim summary As RunSummary
     Set summary = RunAndWriteOutputs(spec)
     If Len(summary.RunId) > 0 Then
-        ws.Range("B9").Value2 = "Complete: " & summary.RunId
+        ws.Range("B10").Value2 = "Complete: " & summary.RunId
     Else
-        ws.Range("B9").Value2 = "Stopped. See log."
+        ws.Range("B10").Value2 = "Stopped. See log."
     End If
 End Sub
 
 Private Sub ApplyDropdowns(ByRef ws As Worksheet)
-    Dim tables As Variant
-    tables = GetInternalTableNames()
-    SetValidationList ws.Range("B4"), tables, "Please select an internal table."
-
     Dim sources As Variant
     sources = GetSourceIds()
-    SetValidationList ws.Range("B5"), sources, "Please select a SourceId."
+    SetValidationList ws.Range("B6"), sources, "Please select a SourceId."
 
-    SetValidationList ws.Range("B7"), Array("EXACT", "FUZZY"), "Choose EXACT or FUZZY."
+    SetValidationList ws.Range("B8"), Array("EXACT", "FUZZY"), "Choose EXACT or FUZZY."
 End Sub
 
 Private Sub SetValidationList(ByRef target As Range, ByVal items As Variant, ByVal msg As String)
@@ -107,25 +145,6 @@ Private Sub SetValidationList(ByRef target As Range, ByVal items As Variant, ByV
     target.Validation.ErrorTitle = "ClientMatcher"
     target.Validation.ErrorMessage = msg
 End Sub
-
-Private Function GetInternalTableNames() As Variant
-    Dim names() As String
-    Dim count As Long
-    Dim ws As Worksheet, lo As ListObject
-    count = 0
-    For Each ws In ActiveWorkbook.Worksheets
-        For Each lo In ws.ListObjects
-            count = count + 1
-            ReDim Preserve names(1 To count)
-            names(count) = lo.Name
-        Next lo
-    Next ws
-    If count = 0 Then
-        GetInternalTableNames = Array("")
-    Else
-        GetInternalTableNames = names
-    End If
-End Function
 
 Private Function GetSourceIds() As Variant
     Dim rootPath As String
@@ -146,12 +165,22 @@ Private Sub AddButtons(ByRef ws As Worksheet)
         If shp.Name Like "cm_*" Then shp.Delete
     Next shp
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D6").Left, ws.Range("D6").Top, 90, 22)
-    btn.Name = "cm_browse"
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D4").Left, ws.Range("D4").Top, 90, 22)
+    btn.Name = "cm_browse_internal"
     btn.TextFrame2.TextRange.Text = "Browse..."
-    btn.OnAction = "modLauncher_SelectFile"
+    btn.OnAction = "modLauncher_SelectInternalFile"
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D8").Left, ws.Range("D8").Top, 90, 26)
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D5").Left, ws.Range("D5").Top, 90, 22)
+    btn.Name = "cm_load_internal"
+    btn.TextFrame2.TextRange.Text = "Load"
+    btn.OnAction = "modLauncher_LoadInternal"
+
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D7").Left, ws.Range("D7").Top, 90, 22)
+    btn.Name = "cm_browse_external"
+    btn.TextFrame2.TextRange.Text = "Browse..."
+    btn.OnAction = "modLauncher_SelectExternalFile"
+
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D9").Left, ws.Range("D9").Top, 90, 26)
     btn.Name = "cm_run"
     btn.TextFrame2.TextRange.Text = "Run"
     btn.OnAction = "modLauncher_Run"

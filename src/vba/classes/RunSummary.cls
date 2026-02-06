@@ -8,6 +8,8 @@ Option Explicit
 Public RunId As String
 Public RunTimestamp As Date
 Public InternalTableName As String
+Public InternalFileName As String
+Public InternalFileTimestamp As Date
 Public ExternalSourceId As String
 Public ExternalFileName As String
 Public InternalCount As Long

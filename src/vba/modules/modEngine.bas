@@ -69,6 +69,8 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL")
 
     summary.InternalTableName = runSpec.InternalTableName
+    summary.InternalFileName = modUtils_FileNameFromPath(runSpec.InternalFilePath)
+    If runSpec.InternalFileTimestamp <> 0 Then summary.InternalFileTimestamp = runSpec.InternalFileTimestamp
     summary.ExternalSourceId = runSpec.ExternalSourceId
     summary.ExternalFileName = modUtils_FileNameFromPath(runSpec.ExternalFilePath)
     summary.InternalCount = UBound(internalRecords) - LBound(internalRecords) + 1

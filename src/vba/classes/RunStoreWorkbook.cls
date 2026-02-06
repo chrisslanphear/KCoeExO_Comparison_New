@@ -21,19 +21,21 @@ Public Function AppendRun(ByVal summary As RunSummary) As String
 
     Dim headers As Variant
     headers = modWorkbookContract_GetRunHistoryHeaders()
-    Dim rowArr(1 To 1, 1 To 12) As Variant
+    Dim rowArr(1 To 1, 1 To 14) As Variant
     rowArr(1, 1) = summary.RunId
     rowArr(1, 2) = summary.RunTimestamp
     rowArr(1, 3) = summary.InternalTableName
-    rowArr(1, 4) = summary.ExternalSourceId
-    rowArr(1, 5) = summary.ExternalFileName
-    rowArr(1, 6) = summary.InternalCount
-    rowArr(1, 7) = summary.ExternalCount
-    rowArr(1, 8) = summary.MatchedCount
-    rowArr(1, 9) = summary.AmbiguousCount
-    rowArr(1, 10) = summary.NoMatchCount
-    rowArr(1, 11) = summary.DurationSeconds
-    rowArr(1, 12) = summary.Mode
+    rowArr(1, 4) = summary.InternalFileName
+    rowArr(1, 5) = summary.InternalFileTimestamp
+    rowArr(1, 6) = summary.ExternalSourceId
+    rowArr(1, 7) = summary.ExternalFileName
+    rowArr(1, 8) = summary.InternalCount
+    rowArr(1, 9) = summary.ExternalCount
+    rowArr(1, 10) = summary.MatchedCount
+    rowArr(1, 11) = summary.AmbiguousCount
+    rowArr(1, 12) = summary.NoMatchCount
+    rowArr(1, 13) = summary.DurationSeconds
+    rowArr(1, 14) = summary.Mode
 
     modWorkbookContract_AppendRow "tbl_RunHistory", rowArr
     AppendRun = RunId
