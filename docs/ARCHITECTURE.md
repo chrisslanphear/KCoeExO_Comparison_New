@@ -30,6 +30,10 @@ Internal file import
 - A temp table (`tbl_InternalImported`) is created each run and used as the internal source.
 - Run history includes internal file name and timestamp.
 
+External sources (ExOs)
+- Each ExO is represented by a SourceId and a config file in `config/sources`.
+- One config per ExO is updated over time as formats change.
+
 Table schemas
 tbl_MatchResults
 - RunId

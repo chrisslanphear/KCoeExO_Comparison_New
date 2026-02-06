@@ -1,7 +1,7 @@
 Add a Data Source (JSON Config)
 
 Steps
-1. Copy an existing config in `config/sources/` and rename it (e.g., `SourceC.json`).
+1. Copy an existing config in `config/sources/` and rename it to the ExO ID (e.g., `PTC.json`).
 2. Update `SourceId`, `DisplayName`, and `FileSpec` to match the incoming file.
 3. Map columns in `ColumnMapping` using `SourceHeaders`.
 4. Add `FieldOverrides` if the source should always tag `ServiceType` or `SourceSystem`.
@@ -21,3 +21,7 @@ Validation behavior
 Internal data requirements
 - Internal data must include: ClientName, Address1, City, State, Zip.
 - Internal data is loaded from CSV/XLSX via the launcher.
+
+ExO naming
+- Use one config per ExO and update mappings as formats change.
+- SourceId should match the ExO ID used in audit documentation (e.g., `PTC`, `PWM`, `PRM`).

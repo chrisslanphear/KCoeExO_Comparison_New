@@ -46,9 +46,9 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("E13").Value2 = "Browse..."
     ws.Range("E17").Value2 = "Run"
 
-    ws.Range("D6").Value2 = "CSV or XLSX with ClientName, Address1, City, State, Zip"
-    ws.Range("D12").Value2 = "Choose the source that matches your external file format"
-    ws.Range("D13").Value2 = "CSV or XLSX from the external organization"
+    ws.Range("D6").Value2 = "CSV (or XLSX) with ClientName, Address1, City, State, Zip"
+    ws.Range("D12").Value2 = "Choose the ExO source for this file"
+    ws.Range("D13").Value2 = "CSV (or XLSX) from the external organization"
 
     ws.Range("G4").Value2 = "Help & Examples"
     ws.Range("G6").Value2 = "1) Browse and load the monthly internal file."

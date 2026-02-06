@@ -1,0 +1,31 @@
+{
+  "SourceId": "PRM",
+  "DisplayName": "Pinion Risk Management",
+  "FileSpec": {
+    "FileType": "CSV",
+    "HeaderRow": "AUTO",
+    "HeaderSearchMaxRows": 5,
+    "CSV": {
+      "Delimiter": "AUTO",
+      "Encoding": "AUTO"
+    }
+  },
+  "ColumnMapping": {
+    "ClientName": { "SourceHeaders": ["Client Name"], "Required": true },
+    "Address1": { "SourceHeaders": ["Address"], "Required": true },
+    "City": { "SourceHeaders": ["City"], "Required": false },
+    "State": { "SourceHeaders": ["State"], "Required": true },
+    "Zip": { "SourceHeaders": ["Zip"], "Required": true },
+    "RecordId": { "SourceHeaders": ["Client ID"], "Required": false }
+  },
+  "Preprocess": {
+    "FieldOverrides": {
+      "ServiceType": "PRM",
+      "SourceSystem": "PRM"
+    }
+  },
+  "MatchPolicy": {
+    "PreferredKeyOrder": ["CombinedKey", "NameZip", "NameState"],
+    "AllowMultipleMatches": false
+  }
+}

@@ -192,6 +192,11 @@ Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMa
         rec.RecordId = GetValueByHeader(data, i, headerMap, "RECORDID", CStr(i))
         rec.ClientNameRaw = GetValueByHeader(data, i, headerMap, "CLIENTNAME", "")
         rec.Address1Raw = GetValueByHeader(data, i, headerMap, "ADDRESS1", "")
+        Dim addr2Raw As String
+        addr2Raw = GetValueByHeader(data, i, headerMap, "ADDRESS2", "")
+        If Len(Trim$(rec.Address1Raw)) = 0 And Len(Trim$(addr2Raw)) > 0 Then
+            rec.Address1Raw = addr2Raw
+        End If
         rec.CityRaw = GetValueByHeader(data, i, headerMap, "CITY", "")
         rec.StateRaw = GetValueByHeader(data, i, headerMap, "STATE", "")
         rec.ZipRaw = GetValueByHeader(data, i, headerMap, "ZIP", "")
