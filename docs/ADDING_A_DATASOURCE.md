@@ -12,3 +12,8 @@ Validation checklist
 - Required fields are present and mapped.
 - Tax ID never writes raw values to output tables.
 - Match results appear in `tbl_MatchResults` and run metadata in `tbl_RunHistory`.
+
+Validation behavior
+- If required columns are missing, the run stops immediately.
+- A friendly message is shown to the user with the missing fields.
+- The details are logged to `tbl_Log` for support review.

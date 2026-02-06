@@ -9,8 +9,34 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
 
     On Error GoTo HandleError
 
+    If Len(Trim$(runSpec.Mode)) = 0 Then runSpec.Mode = "EXACT"
+
+    Dim userMsg As String
+    If Not modValidation_ValidateRunSpec(runSpec, userMsg) Then
+        modLogger_Log LogWarn, "Validation", userMsg, "RunSpec"
+        MsgBox userMsg, vbExclamation, "ClientMatcher"
+        Set RunAndWriteOutputs = summary
+        Exit Function
+    End If
+
     Dim configRoot As String
     configRoot = modUtils_GetConfigRoot(runSpec)
+
+    If Dir(configRoot & "\header_synonyms.json") = "" Then
+        userMsg = "Config folder not found next to the workbook. Please place the 'config' folder beside the workbook and try again."
+        modLogger_Log LogWarn, "Validation", userMsg, "ConfigRoot=" & configRoot
+        MsgBox userMsg, vbExclamation, "ClientMatcher"
+        Set RunAndWriteOutputs = summary
+        Exit Function
+    End If
+
+    If Dir(configRoot & "\sources\" & runSpec.ExternalSourceId & ".json") = "" Then
+        userMsg = "Source config not found for " & runSpec.ExternalSourceId & ". Please check the config/sources folder."
+        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId
+        MsgBox userMsg, vbExclamation, "ClientMatcher"
+        Set RunAndWriteOutputs = summary
+        Exit Function
+    End If
 
     Dim globalSynonyms As Object
     Set globalSynonyms = modConfig_LoadHeaderSynonyms(configRoot)
@@ -22,10 +48,25 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     externalData = LoadExternalData(runSpec, sourceConfig)
 
     Dim internalRecords() As ClientRecord
-    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms)
+    Dim internalHeaderMap As Object
+    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms, internalHeaderMap)
 
     Dim externalRecords() As ClientRecord
-    externalRecords = BuildRecordsFromData(externalData, sourceConfig, runSpec.ExternalSourceId, "EXTERNAL", globalSynonyms)
+    Dim externalHeaderRow As Long
+    Dim externalHeaderMap As Object
+    Set externalHeaderMap = BuildHeaderMapForData(externalData, sourceConfig, globalSynonyms, externalHeaderRow)
+
+    Dim missingRequired As String
+    If Not modValidation_CheckRequiredExternalFields(externalHeaderMap, sourceConfig, missingRequired) Then
+        userMsg = "The external file is missing required columns: " & missingRequired & vbCrLf & _
+                  "Please update the file or the source config and try again."
+        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId
+        MsgBox userMsg, vbExclamation, "ClientMatcher"
+        Set RunAndWriteOutputs = summary
+        Exit Function
+    End If
+
+    externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL")
 
     summary.InternalTableName = runSpec.InternalTableName
     summary.ExternalSourceId = runSpec.ExternalSourceId
@@ -75,7 +116,7 @@ Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig A
     End If
 End Function
 
-Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object) As ClientRecord()
+Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object, ByRef headerMap As Object) As ClientRecord()
     Dim lo As ListObject
     Set lo = modUtils_GetListObject(ActiveWorkbook, tableName)
     If lo Is Nothing Then Err.Raise 5, , "Internal table not found: " & tableName
@@ -83,16 +124,24 @@ Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSyno
     If lo.DataBodyRange Is Nothing Then Err.Raise 5, , "Internal table has no rows: " & tableName
     data = lo.DataBodyRange.Value2
 
-    Dim headers(1 To 1, 1 To 1) As Variant
+    Dim headers As Variant
     headers = lo.HeaderRowRange.Value2
 
-    Dim headerMap As Object
     Set headerMap = modImportCommon_BuildHeaderMap(headers, globalSynonyms, CreateObject("Scripting.Dictionary"))
+    Dim warnings As Collection
+    Set warnings = New Collection
+    modValidation_CheckInternalWarnings headerMap, warnings
+    If warnings.Count > 0 Then
+        Dim i As Long
+        For i = 1 To warnings.Count
+            modLogger_Log LogWarn, "Validation", CStr(warnings(i)), "InternalTable=" & tableName
+        Next i
+    End If
 
     LoadInternalRecords = BuildRecordsFromTableData(data, headerMap, "INTERNAL", "INTERNAL")
 End Function
 
-Private Function BuildRecordsFromData(ByRef data As Variant, ByRef sourceConfig As Object, ByVal sourceId As String, ByVal sourceType As String, ByRef globalSynonyms As Object) As ClientRecord()
+Private Function BuildHeaderMapForData(ByRef data As Variant, ByRef sourceConfig As Object, ByRef globalSynonyms As Object, ByRef headerRow As Long) As Object
     Dim headerRowSetting As Variant
     Dim headerSearchMax As Long
     Dim fileSpec As Object
@@ -102,7 +151,6 @@ Private Function BuildRecordsFromData(ByRef data As Variant, ByRef sourceConfig 
 
     Dim sourceSynonyms As Object
     Set sourceSynonyms = BuildSourceSynonyms(sourceConfig)
-    Dim headerRow As Long
 
     If CStr(headerRowSetting) = "AUTO" Then
         headerRow = modImportCommon_FindHeaderRow(data, headerSearchMax, MergeSynonyms(globalSynonyms, sourceSynonyms))
@@ -110,19 +158,22 @@ Private Function BuildRecordsFromData(ByRef data As Variant, ByRef sourceConfig 
         headerRow = CLng(headerRowSetting)
     End If
 
-    Dim headers(1 To 1, 1 To 1) As Variant
+    Dim headers As Variant
     headers = Application.Index(data, headerRow, 0)
 
     Dim headerMap As Object
     Set headerMap = modImportCommon_BuildHeaderMap(headers, globalSynonyms, sourceSynonyms)
+    Set BuildHeaderMapForData = headerMap
+End Function
 
+Private Function BuildRecordsFromDataWithMap(ByRef data As Variant, ByRef sourceConfig As Object, ByRef headerMap As Object, ByVal headerRow As Long, ByVal sourceId As String, ByVal sourceType As String) As ClientRecord()
     Dim records() As ClientRecord
     Dim body As Variant
     body = SliceData(data, headerRow + 1)
     records = BuildRecordsFromTableData(body, headerMap, sourceId, sourceType)
 
     ApplyFieldOverrides records, sourceConfig
-    BuildRecordsFromData = records
+    BuildRecordsFromDataWithMap = records
 End Function
 
 Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMap As Object, ByVal sourceId As String, ByVal sourceType As String) As ClientRecord()

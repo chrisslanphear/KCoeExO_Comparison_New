@@ -13,6 +13,12 @@ Data flow
 5. Match (exact-first, optional fuzzy).
 6. Write results and run history to canonical tables.
 
+Validation and defaults
+- RunSpec is validated (missing table/source/file stops the run).
+- Required external columns stop the run and show a user-friendly message.
+- Internal missing fields produce warnings in `tbl_Log` but do not stop the run.
+- Mode defaults to `EXACT` when not specified.
+
 Table schemas
 tbl_MatchResults
 - RunId
