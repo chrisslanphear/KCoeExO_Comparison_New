@@ -22,6 +22,7 @@ Public Sub modLauncher_BuildSheet()
     ws.Cells.Clear
     ws.Range("A1").Value2 = "ClientMatcher"
     ws.Range("A2").Value2 = "Independence Matching Launcher"
+    ws.Range("H2").Value2 = modVersion_GetVersionLabel()
 
     ws.Range("A4").Value2 = "Internal Data"
     ws.Range("A6").Value2 = "Internal File (Monthly)"
@@ -68,6 +69,9 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("A1").Font.Bold = True
     ws.Range("A1").Font.Size = 16
     ws.Range("A2").Font.Color = RGB(80, 80, 80)
+    ws.Range("H2").Font.Color = RGB(120, 120, 120)
+    ws.Range("H2").Font.Size = 9
+    ws.Range("H2").HorizontalAlignment = xlRight
 
     ws.Range("A4").Font.Bold = True
     ws.Range("A10").Font.Bold = True

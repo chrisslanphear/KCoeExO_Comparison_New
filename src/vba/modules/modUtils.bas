@@ -136,3 +136,70 @@ Public Function modUtils_DetectDelimiter(ByVal sampleLine As String) As String
         modUtils_DetectDelimiter = ","
     End If
 End Function
+
+Public Function modUtils_DetectDelimiterFromLines(ByRef lines() As String) As String
+    Dim delims(1 To 4) As String
+    delims(1) = ","
+    delims(2) = vbTab
+    delims(3) = "|"
+    delims(4) = ";"
+
+    Dim bestDelim As String
+    Dim bestAvg As Double
+    Dim bestRange As Double
+    Dim i As Long, r As Long
+    Dim maxLines As Long
+    Dim lineParts As Variant
+    Dim cols As Long
+    Dim totalCols As Long, countLines As Long
+    Dim minCols As Long, maxCols As Long
+
+    maxLines = 10
+    If UBound(lines) + 1 < maxLines Then maxLines = UBound(lines) + 1
+
+    bestDelim = ","
+    bestAvg = 0
+    bestRange = 9999
+
+    For i = 1 To 4
+        totalCols = 0
+        countLines = 0
+        minCols = 9999
+        maxCols = 0
+
+        For r = 0 To maxLines - 1
+            If Len(lines(r)) > 0 Then
+                lineParts = modUtils_SplitCsvLine(lines(r), delims(i))
+                If IsArray(lineParts) Then
+                    cols = UBound(lineParts)
+                Else
+                    cols = 1
+                End If
+                totalCols = totalCols + cols
+                countLines = countLines + 1
+                If cols < minCols Then minCols = cols
+                If cols > maxCols Then maxCols = cols
+            End If
+        Next r
+
+        If countLines > 0 Then
+            Dim avgCols As Double
+            Dim rangeCols As Double
+            avgCols = totalCols / countLines
+            rangeCols = maxCols - minCols
+
+            If avgCols > bestAvg Then
+                bestAvg = avgCols
+                bestRange = rangeCols
+                bestDelim = delims(i)
+            ElseIf avgCols = bestAvg Then
+                If rangeCols < bestRange Then
+                    bestRange = rangeCols
+                    bestDelim = delims(i)
+                End If
+            End If
+        End If
+    Next i
+
+    modUtils_DetectDelimiterFromLines = bestDelim
+End Function

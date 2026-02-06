@@ -4,9 +4,12 @@ ClientMatcher is an Excel desktop add-in that imports external client lists, nor
 
 Quick start
 1. Add a Trusted Location (see `docs/INSTALL.md`).
-2. Ensure your workbook has a ListObject table with internal client data.
-3. Run `InitializeWorkbook` to create the canonical output tables.
-4. Run `LaunchClientMatcher`, choose SourceId and file, and review results.
+2. Open the master template or add-in and run `InitializeWorkbook`.
+3. Use the `ClientMatcher_Launcher` to load internal monthly data, select an ExO source, and choose the external file.
+4. Click Run and review results in `tbl_MatchResults`.
+
+Packaging
+- See `docs/PACKAGING.md` for add-in packaging and update steps.
 
 Repo layout
 - `src/vba/` exported VBA modules and classes (source of truth)

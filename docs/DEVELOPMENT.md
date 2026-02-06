@@ -11,3 +11,7 @@ Export / import VBA
 
 Build artifacts
 - Build output (e.g., `.xlam`) should live in `/dist` and is not committed.
+
+Version bump
+- Update `src/vba/modules/modVersion.bas` before packaging a new add-in.
+- Record notable changes in `docs/CHANGELOG.md`.
