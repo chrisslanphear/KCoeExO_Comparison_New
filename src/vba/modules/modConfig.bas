@@ -95,3 +95,90 @@ Public Function modConfig_ListSourceIds(ByVal rootPath As String) As Variant
 
     If count > 0 Then modConfig_ListSourceIds = ids
 End Function
+
+Public Function modConfig_ListSourceDisplayLabels(ByVal rootPath As String) As Variant
+    Dim fso As Object, folder As Object, file As Object
+    Dim labels() As String
+    Dim count As Long
+
+    If Len(rootPath) = 0 Then Exit Function
+    If Dir(rootPath & "\sources", vbDirectory) = "" Then Exit Function
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set folder = fso.GetFolder(rootPath & "\sources")
+    count = 0
+    For Each file In folder.Files
+        If LCase$(Right$(file.Name, 5)) = ".json" Then
+            Dim sourceId As String
+            sourceId = Left$(file.Name, Len(file.Name) - 5)
+            Dim cfg As Object
+            Set cfg = modConfig_LoadSourceConfig(rootPath, sourceId)
+            Dim label As String
+            label = BuildSourceLabel(sourceId, cfg)
+            count = count + 1
+            ReDim Preserve labels(1 To count)
+            labels(count) = label
+        End If
+    Next file
+
+    If count > 0 Then modConfig_ListSourceDisplayLabels = labels
+End Function
+
+Private Function BuildSourceLabel(ByVal sourceId As String, ByRef cfg As Object) As String
+    Dim displayName As String
+    displayName = modConfig_GetString(cfg, "DisplayName", "")
+
+    Dim fileSpec As Object
+    Set fileSpec = modConfig_GetObject(cfg, "FileSpec")
+    Dim fileType As String
+    fileType = UCase$(modConfig_GetString(fileSpec, "FileType", ""))
+
+    Dim requiredHeaders As String
+    requiredHeaders = BuildRequiredHeaderList(cfg)
+
+    Dim label As String
+    label = sourceId
+    If Len(displayName) > 0 Then label = label & " - " & displayName
+    If Len(fileType) > 0 Then label = label & " (" & fileType & ": " & requiredHeaders & ")"
+    BuildSourceLabel = label
+End Function
+
+Private Function BuildRequiredHeaderList(ByRef cfg As Object) As String
+    Dim colMap As Object
+    Set colMap = modConfig_GetObject(cfg, "ColumnMapping")
+    If colMap Is Nothing Then
+        BuildRequiredHeaderList = "headers"
+        Exit Function
+    End If
+
+    Dim parts As Collection
+    Set parts = New Collection
+    Dim field As Variant
+    For Each field In colMap.Keys
+        Dim mapObj As Object
+        Set mapObj = colMap(field)
+        Dim requiredValue As Variant
+        requiredValue = modConfig_GetValue(mapObj, "Required", False)
+        If CBool(requiredValue) Then
+            Dim headers As Collection
+            Set headers = modConfig_GetCollection(mapObj, "SourceHeaders")
+            If Not headers Is Nothing And headers.Count > 0 Then
+                parts.Add CStr(headers(1))
+            Else
+                parts.Add CStr(field)
+            End If
+        End If
+    Next field
+
+    If parts.Count = 0 Then
+        BuildRequiredHeaderList = "headers"
+    Else
+        Dim arr() As String
+        Dim i As Long
+        ReDim arr(1 To parts.Count)
+        For i = 1 To parts.Count
+            arr(i) = parts(i)
+        Next i
+        BuildRequiredHeaderList = Join(arr, ", ")
+    End If
+End Function

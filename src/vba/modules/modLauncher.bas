@@ -20,35 +20,73 @@ Public Sub modLauncher_BuildSheet()
     End If
 
     ws.Cells.Clear
-    ws.Range("A1").Value2 = "ClientMatcher Launcher"
-    ws.Range("A2").Value2 = "1) Select internal table and source. 2) Choose file. 3) Run."
+    ws.Range("A1").Value2 = "ClientMatcher"
+    ws.Range("A2").Value2 = "Independence Matching Launcher"
 
-    ws.Range("A4").Value2 = "Internal File"
-    ws.Range("A5").Value2 = "Internal Table"
-    ws.Range("A6").Value2 = "External Source"
-    ws.Range("A7").Value2 = "External File"
-    ws.Range("A8").Value2 = "Mode"
+    ws.Range("A4").Value2 = "Internal Data"
+    ws.Range("A6").Value2 = "Internal File (Monthly)"
+    ws.Range("A7").Value2 = "Internal Table"
 
-    ws.Range("B4").Value2 = ""
-    ws.Range("B5").Value2 = ""
+    ws.Range("A10").Value2 = "External Data"
+    ws.Range("A12").Value2 = "Source"
+    ws.Range("A13").Value2 = "External File"
+    ws.Range("A14").Value2 = "Mode"
+
+    ws.Range("A17").Value2 = "Run Status"
+    ws.Range("B17").Value2 = "Ready"
+
     ws.Range("B6").Value2 = ""
     ws.Range("B7").Value2 = ""
-    ws.Range("B8").Value2 = "EXACT"
+    ws.Range("B12").Value2 = ""
+    ws.Range("B13").Value2 = ""
+    ws.Range("B14").Value2 = "EXACT"
 
-    ws.Range("D4").Value2 = "Browse..."
-    ws.Range("D5").Value2 = "Load"
-    ws.Range("D7").Value2 = "Browse..."
-    ws.Range("D9").Value2 = "Run"
+    ws.Range("E6").Value2 = "Browse..."
+    ws.Range("E7").Value2 = "Load"
+    ws.Range("E13").Value2 = "Browse..."
+    ws.Range("E17").Value2 = "Run"
 
-    ws.Range("A10").Value2 = "Status"
-    ws.Range("B10").Value2 = "Ready"
+    ws.Range("D6").Value2 = "CSV or XLSX with ClientName, Address1, City, State, Zip"
+    ws.Range("D12").Value2 = "Choose the source that matches your external file format"
+    ws.Range("D13").Value2 = "CSV or XLSX from the external organization"
 
-    ws.Columns("A:D").ColumnWidth = 28
+    ws.Range("G4").Value2 = "Help & Examples"
+    ws.Range("G6").Value2 = "1) Browse and load the monthly internal file."
+    ws.Range("G7").Value2 = "2) Select the external source and file."
+    ws.Range("G8").Value2 = "3) Click Run to generate matches."
+    ws.Range("G10").Value2 = "If required headers are missing, the run stops and logs a warning."
+
+    ws.Columns("A:H").ColumnWidth = 18
+    ws.Columns("B").ColumnWidth = 38
+    ws.Columns("D").ColumnWidth = 48
+    ws.Columns("G").ColumnWidth = 42
+
+    ws.Rows("6:7").RowHeight = 24
+    ws.Rows("12:14").RowHeight = 24
+    ws.Rows("17").RowHeight = 24
+
     ws.Range("A1").Font.Bold = True
-    ws.Range("A1").Font.Size = 14
-    ws.Range("A2").Font.Italic = True
-    ws.Range("A4:A8").Font.Bold = True
+    ws.Range("A1").Font.Size = 16
+    ws.Range("A2").Font.Color = RGB(80, 80, 80)
+
+    ws.Range("A4").Font.Bold = True
     ws.Range("A10").Font.Bold = True
+    ws.Range("A17").Font.Bold = True
+
+    ws.Range("A4:B4").Interior.Color = RGB(232, 236, 244)
+    ws.Range("A10:B10").Interior.Color = RGB(232, 236, 244)
+    ws.Range("A17:B17").Interior.Color = RGB(232, 236, 244)
+
+    ws.Range("A6:A7").Font.Bold = True
+    ws.Range("A12:A14").Font.Bold = True
+
+    ws.Range("D6:D13").Font.Color = RGB(90, 90, 90)
+    ws.Range("D6:D13").Font.Size = 9
+
+    ws.Range("G4").Font.Bold = True
+    ws.Range("G4").Font.Color = RGB(60, 60, 60)
+    ws.Range("G6:G10").Font.Color = RGB(90, 90, 90)
+    ws.Range("G6:G10").Font.Size = 9
 
     ApplyDropdowns ws
     AddButtons ws
@@ -60,7 +98,7 @@ Public Sub modLauncher_SelectInternalFile()
     fd.Title = "Select internal file (CSV or XLSX)"
     fd.AllowMultiSelect = False
     If fd.Show <> -1 Then Exit Sub
-    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B4").Value2 = fd.SelectedItems(1)
+    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B6").Value2 = fd.SelectedItems(1)
 End Sub
 
 Public Sub modLauncher_SelectExternalFile()
@@ -69,7 +107,7 @@ Public Sub modLauncher_SelectExternalFile()
     fd.Title = "Select external file (CSV or XLSX)"
     fd.AllowMultiSelect = False
     If fd.Show <> -1 Then Exit Sub
-    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B7").Value2 = fd.SelectedItems(1)
+    ActiveWorkbook.Worksheets(LAUNCHER_SHEET).Range("B13").Value2 = fd.SelectedItems(1)
 End Sub
 
 Public Sub modLauncher_LoadInternal()
@@ -77,18 +115,18 @@ Public Sub modLauncher_LoadInternal()
     Set ws = ActiveWorkbook.Worksheets(LAUNCHER_SHEET)
 
     Dim filePath As String
-    filePath = Trim$(CStr(ws.Range("B4").Value2))
+    filePath = Trim$(CStr(ws.Range("B6").Value2))
     Dim configRoot As String
     configRoot = modUtils_GetConfigRoot(New RunSpec)
 
     Dim tableName As String, fileName As String, userMsg As String
     Dim fileTs As Date
-    ws.Range("B10").Value2 = "Loading internal data..."
+    ws.Range("B17").Value2 = "Loading internal data..."
     If modInternalImport_LoadInternalFile(filePath, configRoot, tableName, fileName, fileTs, userMsg) Then
-        ws.Range("B5").Value2 = tableName
-        ws.Range("B10").Value2 = "Internal data loaded: " & fileName
+        ws.Range("B7").Value2 = tableName
+        ws.Range("B17").Value2 = "Internal data loaded: " & fileName
     Else
-        ws.Range("B10").Value2 = "Internal load failed."
+        ws.Range("B17").Value2 = "Internal load failed."
         MsgBox userMsg, vbExclamation, "ClientMatcher"
         modLogger_Log LogWarn, "InternalImport", userMsg, "File=" & filePath
     End If
@@ -100,34 +138,42 @@ Public Sub modLauncher_Run()
 
     Dim spec As RunSpec
     Set spec = New RunSpec
-    spec.InternalTableName = Trim$(CStr(ws.Range("B5").Value2))
-    spec.InternalFilePath = Trim$(CStr(ws.Range("B4").Value2))
+    spec.InternalTableName = Trim$(CStr(ws.Range("B7").Value2))
+    spec.InternalFilePath = Trim$(CStr(ws.Range("B6").Value2))
     If Len(spec.InternalFilePath) > 0 Then spec.InternalFileTimestamp = FileDateTime(spec.InternalFilePath)
-    spec.ExternalSourceId = Trim$(CStr(ws.Range("B6").Value2))
-    spec.ExternalFilePath = Trim$(CStr(ws.Range("B7").Value2))
-    spec.Mode = Trim$(CStr(ws.Range("B8").Value2))
+    spec.ExternalSourceId = ExtractSourceId(Trim$(CStr(ws.Range("B12").Value2)))
+    spec.ExternalFilePath = Trim$(CStr(ws.Range("B13").Value2))
+    spec.Mode = Trim$(CStr(ws.Range("B14").Value2))
 
     If Len(spec.InternalTableName) = 0 Then
         MsgBox "Please load internal data before running.", vbExclamation, "ClientMatcher"
         Exit Sub
     End If
+    If Len(spec.ExternalSourceId) = 0 Then
+        MsgBox "Please select an external source.", vbExclamation, "ClientMatcher"
+        Exit Sub
+    End If
+    If Len(spec.ExternalFilePath) = 0 Then
+        MsgBox "Please select an external file.", vbExclamation, "ClientMatcher"
+        Exit Sub
+    End If
 
-    ws.Range("B10").Value2 = "Running..."
+    ws.Range("B17").Value2 = "Running..."
     Dim summary As RunSummary
     Set summary = RunAndWriteOutputs(spec)
     If Len(summary.RunId) > 0 Then
-        ws.Range("B10").Value2 = "Complete: " & summary.RunId
+        ws.Range("B17").Value2 = "Complete: " & summary.RunId
     Else
-        ws.Range("B10").Value2 = "Stopped. See log."
+        ws.Range("B17").Value2 = "Stopped. See log."
     End If
 End Sub
 
 Private Sub ApplyDropdowns(ByRef ws As Worksheet)
     Dim sources As Variant
-    sources = GetSourceIds()
-    SetValidationList ws.Range("B6"), sources, "Please select a SourceId."
+    sources = GetSourceLabels()
+    SetValidationList ws.Range("B12"), sources, "Please select a SourceId."
 
-    SetValidationList ws.Range("B8"), Array("EXACT", "FUZZY"), "Choose EXACT or FUZZY."
+    SetValidationList ws.Range("B14"), Array("EXACT", "FUZZY"), "Choose EXACT or FUZZY."
 End Sub
 
 Private Sub SetValidationList(ByRef target As Range, ByVal items As Variant, ByVal msg As String)
@@ -158,6 +204,28 @@ Private Function GetSourceIds() As Variant
     End If
 End Function
 
+Private Function GetSourceLabels() As Variant
+    Dim rootPath As String
+    rootPath = modUtils_GetConfigRoot(New RunSpec)
+    Dim labels As Variant
+    labels = modConfig_ListSourceDisplayLabels(rootPath)
+    If IsEmpty(labels) Then
+        GetSourceLabels = Array("")
+    Else
+        GetSourceLabels = labels
+    End If
+End Function
+
+Private Function ExtractSourceId(ByVal label As String) As String
+    Dim pos As Long
+    pos = InStr(label, " - ")
+    If pos > 0 Then
+        ExtractSourceId = Left$(label, pos - 1)
+    Else
+        ExtractSourceId = label
+    End If
+End Function
+
 Private Sub AddButtons(ByRef ws As Worksheet)
     Dim btn As Shape
     Dim shp As Shape
@@ -165,22 +233,22 @@ Private Sub AddButtons(ByRef ws As Worksheet)
         If shp.Name Like "cm_*" Then shp.Delete
     Next shp
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D4").Left, ws.Range("D4").Top, 90, 22)
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E6").Left, ws.Range("E6").Top, 90, 20)
     btn.Name = "cm_browse_internal"
     btn.TextFrame2.TextRange.Text = "Browse..."
     btn.OnAction = "modLauncher_SelectInternalFile"
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D5").Left, ws.Range("D5").Top, 90, 22)
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E7").Left, ws.Range("E7").Top, 90, 20)
     btn.Name = "cm_load_internal"
     btn.TextFrame2.TextRange.Text = "Load"
     btn.OnAction = "modLauncher_LoadInternal"
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D7").Left, ws.Range("D7").Top, 90, 22)
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E13").Left, ws.Range("E13").Top, 90, 20)
     btn.Name = "cm_browse_external"
     btn.TextFrame2.TextRange.Text = "Browse..."
     btn.OnAction = "modLauncher_SelectExternalFile"
 
-    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("D9").Left, ws.Range("D9").Top, 90, 26)
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E17").Left, ws.Range("E17").Top, 90, 22)
     btn.Name = "cm_run"
     btn.TextFrame2.TextRange.Text = "Run"
     btn.OnAction = "modLauncher_Run"
