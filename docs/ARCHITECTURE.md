@@ -2,6 +2,7 @@ ClientMatcher Architecture
 
 Overview
 - Entry points: `LaunchClientMatcher`, `InitializeWorkbook`, `RunAndWriteOutputs`.
+- Primary UI: `ClientMatcher_Launcher` worksheet (no UserForms).
 - Core engine: import > normalize > key build > match > write outputs.
 - Storage seam: `RunStoreWorkbook` hides table I/O behind methods.
 
@@ -18,6 +19,10 @@ Validation and defaults
 - Required external columns stop the run and show a user-friendly message.
 - Internal missing fields produce warnings in `tbl_Log` but do not stop the run.
 - Mode defaults to `EXACT` when not specified.
+
+Launcher UI
+- `InitializeWorkbook` creates/refreshes the launcher sheet.
+- Users select Internal Table, SourceId, external file, and mode, then click Run.
 
 Table schemas
 tbl_MatchResults

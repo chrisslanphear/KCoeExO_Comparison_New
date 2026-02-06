@@ -73,3 +73,25 @@ Public Function modConfig_GetCollection(ByVal obj As Variant, ByVal key As Strin
         End If
     End If
 End Function
+
+Public Function modConfig_ListSourceIds(ByVal rootPath As String) As Variant
+    Dim fso As Object, folder As Object, file As Object
+    Dim ids() As String
+    Dim count As Long
+
+    If Len(rootPath) = 0 Then Exit Function
+    If Dir(rootPath & "\sources", vbDirectory) = "" Then Exit Function
+
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set folder = fso.GetFolder(rootPath & "\sources")
+    count = 0
+    For Each file In folder.Files
+        If LCase$(Right$(file.Name, 5)) = ".json" Then
+            count = count + 1
+            ReDim Preserve ids(1 To count)
+            ids(count) = Left$(file.Name, Len(file.Name) - 5)
+        End If
+    Next file
+
+    If count > 0 Then modConfig_ListSourceIds = ids
+End Function

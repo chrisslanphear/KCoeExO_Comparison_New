@@ -3,41 +3,8 @@ Option Explicit
 
 Public Sub LaunchClientMatcher()
     On Error GoTo HandleError
-
-    Dim tableName As String
-    tableName = InputBox("Enter internal table name (ListObject):", "ClientMatcher", GetDefaultInternalTable())
-    If Len(tableName) = 0 Then Exit Sub
-
-    Dim sourceId As String
-    sourceId = InputBox("Enter external SourceId (e.g., SourceA):", "ClientMatcher")
-    If Len(sourceId) = 0 Then Exit Sub
-
-    Dim fd As FileDialog
-    Set fd = Application.FileDialog(msoFileDialogFilePicker)
-    fd.Title = "Select external file"
-    fd.AllowMultiSelect = False
-    If fd.Show <> -1 Then Exit Sub
-
-    Dim filePath As String
-    filePath = fd.SelectedItems(1)
-
-    Dim mode As String
-    mode = UCase$(InputBox("Match mode (EXACT or FUZZY):", "ClientMatcher", "EXACT"))
-    If mode <> "FUZZY" Then mode = "EXACT"
-
-    Dim spec As RunSpec
-    Set spec = New RunSpec
-    spec.InternalTableName = tableName
-    spec.ExternalSourceId = sourceId
-    spec.ExternalFilePath = filePath
-    spec.Mode = mode
-
-    Dim summary As RunSummary
-    Set summary = RunAndWriteOutputs(spec)
-
-    MsgBox "Run complete: " & summary.RunId, vbInformation, "ClientMatcher"
+    modLauncher_Show
     Exit Sub
-
 HandleError:
     modLogger_HandleError Err.Number, Err.Description, "Launch"
 End Sub
@@ -45,6 +12,7 @@ End Sub
 Public Sub InitializeWorkbook()
     On Error GoTo HandleError
     modWorkbookContract_EnsureTables
+    modLauncher_BuildSheet
     MsgBox "ClientMatcher tables ready.", vbInformation, "ClientMatcher"
     Exit Sub
 HandleError:
