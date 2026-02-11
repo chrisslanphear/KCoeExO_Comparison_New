@@ -3,6 +3,9 @@ param(
     [string]$FixtureRoot = "C:\Users\clanphear\Desktop\Client Matcher Testing\test docs",
     [string]$ReportPath = ".\dist\regression-summary.csv",
     [string]$MalformedWorkPath = ".\dist\fixtures\PWM_MALFORMED.csv",
+    [int]$ExpectedMatchRows = 50,
+    [int]$MatchRowsTolerancePercent = 30,
+    [switch]$EnableParityChecks = $false,
     [switch]$ShowExcel = $false,
     [switch]$SyncConfig = $true
 )
@@ -195,6 +198,7 @@ $cases += @{ SourceId = "PWM"; File = $malformedWorkPath; Scenario = "Malformed"
 $excel = $null
 $workbook = $null
 $results = New-Object System.Collections.ArrayList
+$parityWarnings = New-Object System.Collections.ArrayList
 
 try {
     $excel = New-Object -ComObject Excel.Application
@@ -232,6 +236,8 @@ try {
 
         $passed = $true
         $failureReason = ""
+        $parityDriftPercent = 0
+        $parityWarn = ""
 
         if (-not $statusText.StartsWith("Complete:")) {
             $passed = $false
@@ -258,6 +264,14 @@ try {
             $failureReason = "Malformed case expected new ImporterCsv warnings, none found."
         }
 
+        if ($EnableParityChecks -and $ExpectedMatchRows -gt 0) {
+            $parityDriftPercent = [Math]::Round(([Math]::Abs($matchRowsForRun - $ExpectedMatchRows) / [double]$ExpectedMatchRows) * 100, 2)
+            if ($parityDriftPercent -gt $MatchRowsTolerancePercent) {
+                $parityWarn = "Match row drift exceeded tolerance. Expected " + $ExpectedMatchRows + ", observed " + $matchRowsForRun + ", drift " + $parityDriftPercent + "%."
+                $null = $parityWarnings.Add($case.SourceId + " (" + $case.Scenario + "): " + $parityWarn)
+            }
+        }
+
         $null = $results.Add([PSCustomObject]@{
             Source = $case.SourceId
             Scenario = $case.Scenario
@@ -268,6 +282,8 @@ try {
             WarnCount = $logCounts.WarnCount
             ErrorCount = $logCounts.ErrorCount
             ImporterWarnDelta = $importerWarnDelta
+            ParityDriftPercent = $parityDriftPercent
+            ParityWarn = $parityWarn
             Passed = $passed
             FailureReason = $failureReason
         })
@@ -288,8 +304,8 @@ finally {
 
 Write-Host "Regression run summary:"
 $results |
-    Select-Object Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta |
-    Format-Table -Property Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta -AutoSize
+    Select-Object Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta, ParityDriftPercent |
+    Format-Table -Property Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta, ParityDriftPercent -AutoSize
 
 $results | Export-Csv -Path $reportFullPath -NoTypeInformation
 Write-Host ("Regression report written: " + $reportFullPath)
@@ -301,6 +317,11 @@ if ($failed.Length -gt 0) {
         Select-Object Source, Scenario, Status, FailureReason |
         Format-Table -Property Source, Scenario, Status, FailureReason -AutoSize
     throw ("Regression harness failed for source(s): " + (($failed | ForEach-Object { $_.Source }) -join ", "))
+}
+
+if ($EnableParityChecks -and $parityWarnings.Count -gt 0) {
+    Write-Host "Parity warnings (warn-only):"
+    $parityWarnings | ForEach-Object { Write-Host (" - " + $_) }
 }
 
 Write-Host "All regression cases completed successfully."
