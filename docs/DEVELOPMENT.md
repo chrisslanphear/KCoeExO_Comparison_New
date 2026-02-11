@@ -28,13 +28,10 @@ Regression harness (outside Excel modules)
 
 These are tracked for the next working session only. Do not act on these yet.
 
-1. Validate the new RFC-style CSV parser against all four test files (PTC, PWM, PRM, internal) and confirm no row/column drift.
-2. Run malformed-row tolerance tests (unbalanced quotes, broken row width) and verify runs continue with WARN logs only.
-3. Review `tbl_Log` noise level from CSV recovery warnings and decide whether to keep current detail limit or tune it.
-4. Execute phase-1 parity checks: output counts, match reason distribution, and baseline/run-history behavior compared to prior workflow.
-5. Verify add-in runtime behavior in a clean Excel session (launcher entry, QAT launch, table creation, run completion).
-6. Confirm dev/test loop is documented and repeatable: develop in `templates\\matcher_Dev.xlsm`, package to `.xlam`, retest in a clean workbook.
-7. Validate config path behavior for add-in usage (`config` beside add-in vs workbook path) and document the chosen standard.
-8. Test expected row volume (< 5,000 rows internal and external) and capture any performance regressions.
-9. Add a short troubleshooting section for common runtime errors (file lock, missing config, missing required headers, parser warnings).
-10. Expand the regression harness to include malformed CSV fixtures and parity assertions (run counts and match-reason checks).
+1. Review `tbl_Log` noise level from CSV recovery warnings and decide whether to keep current detail limit or tune it.
+2. Execute phase-1 parity checks: compare current match counts and match-reason distribution against historical baseline expectations.
+3. Verify add-in runtime behavior in a clean Excel session (launcher entry, QAT launch, table creation, run completion).
+4. Validate config path behavior for add-in usage (`config` beside add-in vs workbook path) and document the chosen standard.
+5. Test expected row volume (< 5,000 rows internal and external) and capture any performance regressions.
+6. Add a short troubleshooting section for common runtime errors (file lock, missing config, missing required headers, parser warnings).
+7. Extend regression harness with configurable parity thresholds (warn-only drift checks, hard-fail on technical errors).

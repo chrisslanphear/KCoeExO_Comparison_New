@@ -288,14 +288,18 @@ finally {
 
 Write-Host "Regression run summary:"
 $results |
-    Select-Object Source, Scenario, Passed, Status, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta, FailureReason |
-    Format-Table -Property Source, Scenario, Passed, Status, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta, FailureReason -AutoSize
+    Select-Object Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta |
+    Format-Table -Property Source, Scenario, Passed, MatchRowsForRun, WarnCount, ErrorCount, ImporterWarnDelta -AutoSize
 
 $results | Export-Csv -Path $reportFullPath -NoTypeInformation
 Write-Host ("Regression report written: " + $reportFullPath)
 
 $failed = @($results | Where-Object { -not $_.Passed })
 if ($failed.Length -gt 0) {
+    Write-Host "Failure details:"
+    $failed |
+        Select-Object Source, Scenario, Status, FailureReason |
+        Format-Table -Property Source, Scenario, Status, FailureReason -AutoSize
     throw ("Regression harness failed for source(s): " + (($failed | ForEach-Object { $_.Source }) -join ", "))
 }
 
