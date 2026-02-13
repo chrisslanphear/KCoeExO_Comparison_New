@@ -68,8 +68,44 @@ Completed
 3. Re-run live regression using the calibrated baseline and review parity warnings.
 4. Commit baseline changes only after business-owner review.
 
+## Next Session Plan (Formal UAT)
+
+Objective
+- Run ClientMatcher as an end user would in a clean desktop flow and capture usability/process defects before new feature work.
+
+Guardrails
+- Freeze `main` for the UAT cycle (no feature changes during testing).
+- Use add-in/workbook paths that mirror real user setup.
+- Treat `ReviewRequired=True` as a controlled integrity signal, not a silent pass.
+
+UAT Scenarios
+1. Happy path: load internal file, select source + external file, run, confirm `Complete`.
+2. Review-required path: run a known collision-prone source (PRM) and confirm `Complete (Review Required)` plus clear next action.
+3. Validation-stop path: missing required external columns should stop run with user-facing guidance.
+4. Malformed CSV path: run should complete with importer warnings and no hard failure.
+5. Config-path path: add-in config present, add-in missing with workbook fallback, and missing-both behavior.
+
+Evidence To Capture
+- Run status text on launcher (`Complete`, `Complete (Review Required)`, stopped states).
+- `dist/regression-summary.csv` from harness runs.
+- `tbl_RunHistory` review columns and `tbl_Log` filtered by run id.
+- Operator friction notes (where user hesitates or needs undocumented steps).
+
+Defect Buckets For Triage
+1. Workflow confusion (UI wording, unclear next action).
+2. Data integrity risk (wrong linkage, review flags missing/unexpected).
+3. Operational friction (install/config/path/manual steps that are too brittle).
+
+Exit Criteria
+1. UAT script is executable end-to-end without dev-only workarounds.
+2. `ReviewRequired` behavior is understandable and actionable by operators.
+3. Any blocker defects are either fixed or explicitly accepted with mitigation.
+4. Decision recorded for next sprint focus: UI/UX fixes vs warning-trend/performance work.
+
 ## Next Backlog
 
-1. Automate VBA export/import/build/sign scripts (replace placeholders in `scripts/export_vba.ps1`, `scripts/import_vba.ps1`, `scripts/build_addin.ps1`).
-2. Run performance tests with expected production volumes and capture runtime baselines.
-3. Add warning-trend thresholds (reporting first, optional gating later).
+1. Execute formal UAT cycle using the scenarios/criteria above.
+2. Implement high-priority UAT fixes (likely launcher clarity + operator guidance).
+3. Automate VBA export/import/build/sign scripts (replace placeholders in `scripts/export_vba.ps1`, `scripts/import_vba.ps1`, `scripts/build_addin.ps1`).
+4. Run performance tests with expected production volumes and capture runtime baselines.
+5. Add warning-trend thresholds (reporting first, optional gating later).
