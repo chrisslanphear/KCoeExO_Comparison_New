@@ -13,3 +13,7 @@ Changelog
 - Added deterministic stable row keys and propagated them into match output linkage.
 - Switched config resolution to add-in-centric default with workbook fallback only when add-in config is missing.
 - Improved run-level warning traceability by threading RunId through engine/import logs.
+- Added direct file-name parameterization for live smoke runs in `scripts/run_regression.ps1`.
+- Added warning observability output (`WarnCountByComponent`, `TopWarnings`) to regression summary reports.
+- Added `scripts/verify_config_resolution.ps1` for scripted config-resolution checks.
+- Added `docs/TROUBLESHOOTING.md` with operator guidance for runtime and harness issues.

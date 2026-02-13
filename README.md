@@ -10,6 +10,7 @@ Quick start
 
 Packaging
 - See `docs/PACKAGING.md` for add-in packaging and update steps.
+- See `docs/TROUBLESHOOTING.md` for runtime and regression harness troubleshooting.
 
 Repo layout
 - `src/vba/` exported VBA modules and classes (source of truth)

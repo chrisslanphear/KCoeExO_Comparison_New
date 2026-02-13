@@ -1,6 +1,10 @@
 param(
     [string]$WorkbookPath = ".\templates\matcher_Dev.xlsm",
     [string]$FixtureRoot = ".\tests\fixtures\synthetic",
+    [string]$InternalFileName = "KCoe_XO_dataPull_2026-02-02-1230_TESTING.csv",
+    [string]$PtcFileName = "PTC_TESTING.csv",
+    [string]$PwmFileName = "KCoe_XO_dataPull_PWM_2026-02-02-1342_TESTING.csv",
+    [string]$PrmFileName = "KCoe_XO_dataPull_PRM_2026-02-02-1231_TESTING.csv",
     [string]$ReportPath = ".\dist\regression-summary.csv",
     [string]$MalformedWorkPath = ".\dist\fixtures\PWM_MALFORMED.csv",
     [string]$ParityBaselinePath = ".\tests\fixtures\synthetic\parity-baseline.json",
@@ -130,6 +134,63 @@ function Get-LogCountsForRunId {
                 if ($comp.StartsWith("ImporterCsv")) { $output.ImporterWarnCount++ }
             }
         }
+    }
+
+    return $output
+}
+
+function Get-WarnDetailsForRunId {
+    param(
+        [object]$WorkbookObject,
+        [string]$RunId,
+        [int]$TopLimit = 5
+    )
+    $output = [PSCustomObject]@{
+        WarnCountByComponent = ""
+        TopWarnings = ""
+    }
+    if ([string]::IsNullOrWhiteSpace($RunId)) { return $output }
+
+    $lo = Get-ListObjectByName -WorkbookObject $WorkbookObject -TableName "tbl_Log"
+    if ($null -eq $lo -or $null -eq $lo.DataBodyRange) { return $output }
+
+    $runIdCol = Get-ColumnIndex -ListObject $lo -ColumnName "RunId"
+    $levelCol = Get-ColumnIndex -ListObject $lo -ColumnName "Level"
+    $compCol = Get-ColumnIndex -ListObject $lo -ColumnName "Component"
+    $msgCol = Get-ColumnIndex -ListObject $lo -ColumnName "Message"
+    if ($runIdCol -le 0 -or $levelCol -le 0 -or $compCol -le 0 -or $msgCol -le 0) { return $output }
+
+    $componentCounts = @{}
+    $topWarnings = New-Object System.Collections.Generic.List[string]
+    $rows = [int]$lo.DataBodyRange.Rows.Count
+    for ($r = 1; $r -le $rows; $r++) {
+        if ((Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $runIdCol) -ne $RunId) { continue }
+        $level = (Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $levelCol).ToUpperInvariant()
+        if ($level -ne "WARN") { continue }
+
+        $component = Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $compCol
+        if ([string]::IsNullOrWhiteSpace($component)) { $component = "UNKNOWN" }
+        if (-not $componentCounts.ContainsKey($component)) {
+            $componentCounts[$component] = 0
+        }
+        $componentCounts[$component]++
+
+        if ($topWarnings.Count -lt $TopLimit) {
+            $message = Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $msgCol
+            $topWarnings.Add($component + ": " + $message) | Out-Null
+        }
+    }
+
+    if ($componentCounts.Count -gt 0) {
+        $pairs = @()
+        foreach ($entry in ($componentCounts.GetEnumerator() | Sort-Object Name)) {
+            $pairs += ($entry.Name + "=" + $entry.Value)
+        }
+        $output.WarnCountByComponent = ($pairs -join "; ")
+    }
+
+    if ($topWarnings.Count -gt 0) {
+        $output.TopWarnings = ($topWarnings -join " | ")
     }
 
     return $output
@@ -313,11 +374,11 @@ if ($SyncConfig) {
     }
 }
 
-$internalFile = Join-Path $fixtureFullPath "KCoe_XO_dataPull_2026-02-02-1230_TESTING.csv"
+$internalFile = Join-Path $fixtureFullPath $InternalFileName
 $cases = @(
-    @{ SourceId = "PTC"; File = (Join-Path $fixtureFullPath "PTC_TESTING.csv"); Scenario = "Normal" },
-    @{ SourceId = "PWM"; File = (Join-Path $fixtureFullPath "KCoe_XO_dataPull_PWM_2026-02-02-1342_TESTING.csv"); Scenario = "Normal" },
-    @{ SourceId = "PRM"; File = (Join-Path $fixtureFullPath "KCoe_XO_dataPull_PRM_2026-02-02-1231_TESTING.csv"); Scenario = "Normal" }
+    @{ SourceId = "PTC"; File = (Join-Path $fixtureFullPath $PtcFileName); Scenario = "Normal" },
+    @{ SourceId = "PWM"; File = (Join-Path $fixtureFullPath $PwmFileName); Scenario = "Normal" },
+    @{ SourceId = "PRM"; File = (Join-Path $fixtureFullPath $PrmFileName); Scenario = "Normal" }
 )
 
 Ensure-PathExists -PathValue $internalFile -Description "Internal fixture file"
@@ -325,7 +386,7 @@ foreach ($case in $cases) {
     Ensure-PathExists -PathValue $case.File -Description ("External fixture file (" + $case.SourceId + ")")
 }
 
-$pwmSourcePath = Join-Path $fixtureFullPath "KCoe_XO_dataPull_PWM_2026-02-02-1342_TESTING.csv"
+$pwmSourcePath = Join-Path $fixtureFullPath $PwmFileName
 New-MalformedCsvFromSource -SourcePath $pwmSourcePath -DestinationPath $malformedWorkPath
 $cases += @{ SourceId = "PWM"; File = $malformedWorkPath; Scenario = "Malformed" }
 
@@ -392,6 +453,7 @@ try {
         $runMetrics = Get-RunHistoryMetricsForRun -WorkbookObject $workbook -RunId $lastRunId
         $reasonStats = Get-ReasonDistributionForRun -WorkbookObject $workbook -RunId $lastRunId
         $logCounts = Get-LogCountsForRunId -WorkbookObject $workbook -RunId $lastRunId
+        $warnDetails = Get-WarnDetailsForRunId -WorkbookObject $workbook -RunId $lastRunId
         $postImporterWarnCount = Get-ImporterCsvWarnCount -WorkbookObject $workbook
         $importerWarnDelta = $postImporterWarnCount - $preImporterWarnCount
 
@@ -491,6 +553,8 @@ try {
             AmbiguousCountForRun = $runMetrics.AmbiguousCount
             NoMatchCountForRun = $runMetrics.NoMatchCount
             WarnCount = $logCounts.WarnCount
+            WarnCountByComponent = $warnDetails.WarnCountByComponent
+            TopWarnings = $warnDetails.TopWarnings
             ErrorCount = $logCounts.ErrorCount
             ImporterWarnDelta = $importerWarnDelta
             MatchedCountDriftPercent = $matchedCountDriftPercent
@@ -516,8 +580,8 @@ finally {
 
 Write-Host "Regression run summary:"
 $results |
-    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent |
-    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent -AutoSize
+    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent |
+    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent -AutoSize
 
 $results | Export-Csv -Path $reportFullPath -NoTypeInformation
 Write-Host ("Regression report written: " + $reportFullPath)

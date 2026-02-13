@@ -15,3 +15,4 @@ Notes
 
 Packaging
 - See `docs/PACKAGING.md` for add-in packaging and update steps.
+- For scripted config-resolution validation in development, run `scripts/verify_config_resolution.ps1`.
