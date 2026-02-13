@@ -4,6 +4,9 @@ Option Explicit
 Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     Dim summary As RunSummary
     Set summary = New RunSummary
+    summary.RunTimestamp = Now
+    Dim runLogId As String
+    runLogId = modUtils_NewRunId()
     Dim startTime As Double
     startTime = Timer
 
@@ -13,7 +16,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
 
     Dim userMsg As String
     If Not modValidation_ValidateRunSpec(runSpec, userMsg) Then
-        modLogger_Log LogWarn, "Validation", userMsg, "RunSpec"
+        modLogger_Log LogWarn, "Validation", userMsg, "RunSpec", runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
         Set RunAndWriteOutputs = summary
         Exit Function
@@ -24,7 +27,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
 
     If Dir(configRoot & "\header_synonyms.json") = "" Then
         userMsg = "Config folder not found next to the workbook. Please place the 'config' folder beside the workbook and try again."
-        modLogger_Log LogWarn, "Validation", userMsg, "ConfigRoot=" & configRoot
+        modLogger_Log LogWarn, "Validation", userMsg, "ConfigRoot=" & configRoot, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
         Set RunAndWriteOutputs = summary
         Exit Function
@@ -32,7 +35,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
 
     If Dir(configRoot & "\sources\" & runSpec.ExternalSourceId & ".json") = "" Then
         userMsg = "Source config not found for " & runSpec.ExternalSourceId & ". Please check the config/sources folder."
-        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId
+        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
         Set RunAndWriteOutputs = summary
         Exit Function
@@ -45,11 +48,11 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     Set sourceConfig = modConfig_LoadSourceConfig(configRoot, runSpec.ExternalSourceId)
 
     Dim externalData As Variant
-    externalData = LoadExternalData(runSpec, sourceConfig)
+    externalData = LoadExternalData(runSpec, sourceConfig, runLogId)
 
     Dim internalRecords() As ClientRecord
     Dim internalHeaderMap As Object
-    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms, internalHeaderMap)
+    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms, internalHeaderMap, runLogId)
 
     Dim externalRecords() As ClientRecord
     Dim externalHeaderRow As Long
@@ -60,13 +63,13 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     If Not modValidation_CheckRequiredExternalFields(externalHeaderMap, sourceConfig, missingRequired) Then
         userMsg = "The external file is missing required columns: " & missingRequired & vbCrLf & _
                   "Please update the file or the source config and try again."
-        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId
+        modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
         Set RunAndWriteOutputs = summary
         Exit Function
     End If
 
-    externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL")
+    externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL", runLogId)
 
     summary.InternalTableName = runSpec.InternalTableName
     summary.InternalFileName = modUtils_FileNameFromPath(runSpec.InternalFilePath)
@@ -82,6 +85,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
 
     Dim store As RunStoreWorkbook
     Set store = New RunStoreWorkbook
+    summary.RunId = runLogId
     summary.RunId = store.AppendRun(summary)
     store.AppendMatchResults summary.RunId, results, internalRecords, externalRecords
     store.UpsertBaseline BuildBaselineItems(results, internalRecords, summary)
@@ -91,11 +95,12 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     Exit Function
 
 HandleError:
-    modLogger_HandleError Err.Number, Err.Description, "Engine", summary.RunId
+    modLogger_HandleError Err.Number, Err.Description, "Engine", runLogId
+    summary.RunId = ""
     Set RunAndWriteOutputs = summary
 End Function
 
-Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig As Object) As Variant
+Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig As Object, ByVal runId As String) As Variant
     Dim fileSpec As Object
     Set fileSpec = modConfig_GetObject(sourceConfig, "FileSpec")
 
@@ -107,7 +112,7 @@ Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig A
         headerRowSetting = modConfig_GetValue(fileSpec, "HeaderRow", "AUTO")
         headerSearchMax = CLng(modConfig_GetValue(fileSpec, "HeaderSearchMaxRows", 10))
         delim = UCase$(modConfig_GetString(modConfig_GetObject(fileSpec, "CSV"), "Delimiter", "AUTO"))
-        LoadExternalData = modImporterCsv_Load(runSpec.ExternalFilePath, headerRowSetting, headerSearchMax, delim)
+        LoadExternalData = modImporterCsv_Load(runSpec.ExternalFilePath, headerRowSetting, headerSearchMax, delim, runId, "ExternalImport")
     Else
         Dim xlsxSpec As Object
         Set xlsxSpec = modConfig_GetObject(fileSpec, "XLSX")
@@ -118,7 +123,7 @@ Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig A
     End If
 End Function
 
-Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object, ByRef headerMap As Object) As ClientRecord()
+Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object, ByRef headerMap As Object, ByVal runId As String) As ClientRecord()
     Dim lo As ListObject
     Set lo = modUtils_GetListObject(ActiveWorkbook, tableName)
     If lo Is Nothing Then Err.Raise 5, , "Internal table not found: " & tableName
@@ -136,11 +141,11 @@ Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSyno
     If warnings.Count > 0 Then
         Dim i As Long
         For i = 1 To warnings.Count
-            modLogger_Log LogWarn, "Validation", CStr(warnings(i)), "InternalTable=" & tableName
+            modLogger_Log LogWarn, "Validation", CStr(warnings(i)), "InternalTable=" & tableName, runId
         Next i
     End If
 
-    LoadInternalRecords = BuildRecordsFromTableData(data, headerMap, "INTERNAL", "INTERNAL")
+    LoadInternalRecords = BuildRecordsFromTableData(data, headerMap, "INTERNAL", "INTERNAL", runId)
 End Function
 
 Private Function BuildHeaderMapForData(ByRef data As Variant, ByRef sourceConfig As Object, ByRef globalSynonyms As Object, ByRef headerRow As Long) As Object
@@ -168,20 +173,22 @@ Private Function BuildHeaderMapForData(ByRef data As Variant, ByRef sourceConfig
     Set BuildHeaderMapForData = headerMap
 End Function
 
-Private Function BuildRecordsFromDataWithMap(ByRef data As Variant, ByRef sourceConfig As Object, ByRef headerMap As Object, ByVal headerRow As Long, ByVal sourceId As String, ByVal sourceType As String) As ClientRecord()
+Private Function BuildRecordsFromDataWithMap(ByRef data As Variant, ByRef sourceConfig As Object, ByRef headerMap As Object, ByVal headerRow As Long, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String) As ClientRecord()
     Dim records() As ClientRecord
     Dim body As Variant
     body = SliceData(data, headerRow + 1)
-    records = BuildRecordsFromTableData(body, headerMap, sourceId, sourceType)
+    records = BuildRecordsFromTableData(body, headerMap, sourceId, sourceType, runId)
 
     ApplyFieldOverrides records, sourceConfig
     BuildRecordsFromDataWithMap = records
 End Function
 
-Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMap As Object, ByVal sourceId As String, ByVal sourceType As String) As ClientRecord()
+Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMap As Object, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String) As ClientRecord()
     Dim rowCount As Long, i As Long
     rowCount = UBound(data, 1)
     Dim records() As ClientRecord
+    Dim stableKeyIndex As Object
+    Set stableKeyIndex = CreateObject("Scripting.Dictionary")
     ReDim records(1 To rowCount) As ClientRecord
 
     For i = 1 To rowCount
@@ -189,7 +196,10 @@ Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMa
         Set rec = New ClientRecord
         rec.SourceId = sourceId
         rec.SourceType = sourceType
-        rec.RecordId = GetValueByHeader(data, i, headerMap, "RECORDID", CStr(i))
+        Dim rawRecordId As String
+        rawRecordId = GetValueByHeader(data, i, headerMap, "RECORDID", "")
+        rec.RecordId = rawRecordId
+        If Len(rec.RecordId) = 0 Then rec.RecordId = "ROW-" & CStr(i)
         rec.ClientNameRaw = GetValueByHeader(data, i, headerMap, "CLIENTNAME", "")
         rec.Address1Raw = GetValueByHeader(data, i, headerMap, "ADDRESS1", "")
         Dim addr2Raw As String
@@ -214,6 +224,18 @@ Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMa
         rec.NameKey = modKeys_BuildNameKey(rec.ClientNameNorm)
         rec.AddrKey = modKeys_BuildAddrKey(rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
         rec.CombinedKey = modKeys_BuildCombinedKey(rec.NameKey, rec.AddrKey, rec.Zip5)
+        rec.StableRowKey = modUtils_BuildStableRowKey(rec.SourceId, rawRecordId, rec.ClientNameNorm, rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
+
+        Dim keySignature As String
+        keySignature = rec.RecordId & "|" & rec.ClientNameNorm & "|" & rec.Address1Norm & "|" & rec.CityNorm & "|" & rec.StateNorm & "|" & rec.Zip5
+        If stableKeyIndex.Exists(rec.StableRowKey) Then
+            If stableKeyIndex(rec.StableRowKey) <> keySignature Then
+                modLogger_Log LogWarn, "Identity", "StableRowKey collision detected; using first occurrence.", _
+                    "Source=" & sourceId & "; Row=" & CStr(i) & "; StableRowKey=" & rec.StableRowKey, runId
+            End If
+        Else
+            stableKeyIndex(rec.StableRowKey) = keySignature
+        End If
 
         Set records(i) = rec
     Next i
@@ -308,7 +330,7 @@ Private Function BuildBaselineItems(ByRef results() As MatchResult, ByRef intern
     ReDim arr(1 To UBound(results), 1 To 7)
     For i = LBound(results) To UBound(results)
         Dim internalKey As String
-        internalKey = FindInternalCombinedKey(internalRecords, results(i).InternalRecordId)
+        internalKey = FindInternalCombinedKey(internalRecords, results(i).InternalStableRowKey, results(i).InternalRecordId)
         arr(i, 1) = internalKey
         arr(i, 2) = results(i).ExternalSourceId
         arr(i, 3) = summary.RunId
@@ -320,8 +342,17 @@ Private Function BuildBaselineItems(ByRef results() As MatchResult, ByRef intern
     BuildBaselineItems = arr
 End Function
 
-Private Function FindInternalCombinedKey(ByRef records() As ClientRecord, ByVal recordId As String) As String
+Private Function FindInternalCombinedKey(ByRef records() As ClientRecord, ByVal stableRowKey As String, ByVal recordId As String) As String
     Dim i As Long
+    If Len(stableRowKey) > 0 Then
+        For i = LBound(records) To UBound(records)
+            If records(i).StableRowKey = stableRowKey Then
+                FindInternalCombinedKey = records(i).CombinedKey
+                Exit Function
+            End If
+        Next i
+    End If
+
     For i = LBound(records) To UBound(records)
         If records(i).RecordId = recordId Then
             FindInternalCombinedKey = records(i).CombinedKey

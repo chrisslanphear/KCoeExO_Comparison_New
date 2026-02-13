@@ -42,15 +42,78 @@ Public Function modUtils_FileNameFromPath(ByVal path As String) As String
 End Function
 
 Public Function modUtils_GetConfigRoot(ByVal runSpec As RunSpec) As String
+    Dim addInConfigRoot As String
+    Dim activeConfigRoot As String
+
     If Len(runSpec.ConfigRootPath) > 0 Then
         modUtils_GetConfigRoot = runSpec.ConfigRootPath
-    Else
-        If Len(ActiveWorkbook.Path) > 0 Then
-            modUtils_GetConfigRoot = ActiveWorkbook.Path & "\config"
-        Else
-            modUtils_GetConfigRoot = ThisWorkbook.Path & "\config"
+        Exit Function
+    End If
+
+    If Len(ThisWorkbook.Path) > 0 Then
+        addInConfigRoot = ThisWorkbook.Path & "\config"
+        If Dir(addInConfigRoot, vbDirectory) <> "" Then
+            modUtils_GetConfigRoot = addInConfigRoot
+            Exit Function
         End If
     End If
+
+    If Len(ActiveWorkbook.Path) > 0 Then
+        activeConfigRoot = ActiveWorkbook.Path & "\config"
+        If Dir(activeConfigRoot, vbDirectory) <> "" Then
+            modUtils_GetConfigRoot = activeConfigRoot
+            Exit Function
+        End If
+    End If
+
+    If Len(addInConfigRoot) > 0 Then
+        modUtils_GetConfigRoot = addInConfigRoot
+    ElseIf Len(ActiveWorkbook.Path) > 0 Then
+        modUtils_GetConfigRoot = ActiveWorkbook.Path & "\config"
+    Else
+        modUtils_GetConfigRoot = ThisWorkbook.Path & "\config"
+    End If
+End Function
+
+Public Function modUtils_BuildStableRowKey(ByVal sourceId As String, ByVal recordId As String, ByVal clientNameNorm As String, ByVal address1Norm As String, ByVal cityNorm As String, ByVal stateNorm As String, ByVal zip5 As String) As String
+    Dim sourcePart As String
+    sourcePart = UCase$(Trim$(sourceId))
+    If Len(sourcePart) = 0 Then sourcePart = "UNKNOWN"
+
+    If Len(Trim$(recordId)) > 0 And Len(Trim$(sourceId)) > 0 Then
+        modUtils_BuildStableRowKey = sourcePart & "|" & Trim$(recordId)
+        Exit Function
+    End If
+
+    Dim fingerprint As String
+    fingerprint = sourcePart & "|" & _
+        UCase$(Trim$(clientNameNorm)) & "|" & _
+        UCase$(Trim$(address1Norm)) & "|" & _
+        UCase$(Trim$(cityNorm)) & "|" & _
+        UCase$(Trim$(stateNorm)) & "|" & _
+        UCase$(Trim$(zip5))
+
+    modUtils_BuildStableRowKey = sourcePart & "|GEN|" & modUtils_HashStableText(fingerprint)
+End Function
+
+Public Function modUtils_HashStableText(ByVal raw As String) As String
+    Const HASH_SEED As Double = 5381#
+    Const HASH_MULTIPLIER As Double = 33#
+    Const HASH_MODULUS As Double = 2147483647#
+
+    Dim hashValue As Double
+    hashValue = HASH_SEED
+
+    Dim i As Long
+    For i = 1 To Len(raw)
+        Dim codePoint As Long
+        codePoint = AscW(Mid$(raw, i, 1))
+        If codePoint < 0 Then codePoint = codePoint + 65536
+        hashValue = (hashValue * HASH_MULTIPLIER) + codePoint
+        hashValue = hashValue - (HASH_MODULUS * Int(hashValue / HASH_MODULUS))
+    Next i
+
+    modUtils_HashStableText = Right$("00000000" & Hex$(CLng(hashValue)), 8)
 End Function
 
 Public Function modUtils_HasArray(ByVal v As Variant) As Boolean

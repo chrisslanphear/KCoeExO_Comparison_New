@@ -20,7 +20,7 @@ Public Function modInternalImport_LoadInternalFile(ByVal filePath As String, ByV
 
     Dim data As Variant
     If Right$(filePath, 4) = ".csv" Then
-        data = modImporterCsv_Load(filePath, "AUTO", 10, "AUTO")
+        data = modImporterCsv_Load(filePath, "AUTO", 10, "AUTO", "", "InternalImport")
     ElseIf ext = ".xlsx" Then
         data = modImporterXlsx_Load(filePath, "FIRST", "")
     Else

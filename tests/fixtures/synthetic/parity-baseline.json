@@ -1,0 +1,56 @@
+﻿{
+    "defaults":  {
+                     "matched_count_tolerance_percent":  0,
+                     "reason_distribution_tolerance_percent":  0
+                 },
+    "cases":  [
+                  {
+                      "source":  "PTC",
+                      "scenario":  "Normal",
+                      "expected_matched_count":  140,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  30,
+                                                           "EXACT_NAME_ZIP":  20,
+                                                           "EXACT_NAME_STATE":  20,
+                                                           "AMBIGUOUS_MULTIPLE_CANDIDATES":  10,
+                                                           "NO_MATCH":  20
+                                                       }
+                  },
+                  {
+                      "source":  "PWM",
+                      "scenario":  "Normal",
+                      "expected_matched_count":  140,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  30,
+                                                           "EXACT_NAME_ZIP":  20,
+                                                           "EXACT_NAME_STATE":  20,
+                                                           "AMBIGUOUS_MULTIPLE_CANDIDATES":  10,
+                                                           "NO_MATCH":  20
+                                                       }
+                  },
+                  {
+                      "source":  "PRM",
+                      "scenario":  "Normal",
+                      "expected_matched_count":  140,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  30,
+                                                           "EXACT_NAME_ZIP":  20,
+                                                           "EXACT_NAME_STATE":  20,
+                                                           "AMBIGUOUS_MULTIPLE_CANDIDATES":  10,
+                                                           "NO_MATCH":  20
+                                                       }
+                  },
+                  {
+                      "source":  "PWM",
+                      "scenario":  "Malformed",
+                      "expected_matched_count":  140,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  30,
+                                                           "EXACT_NAME_ZIP":  20,
+                                                           "EXACT_NAME_STATE":  20,
+                                                           "AMBIGUOUS_MULTIPLE_CANDIDATES":  10,
+                                                           "NO_MATCH":  20
+                                                       }
+                  }
+              ]
+}

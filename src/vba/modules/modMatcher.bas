@@ -19,6 +19,7 @@ Public Function modMatcher_Match(ByRef internalRecords() As ClientRecord, ByRef 
         Set mr = New MatchResult
         mr.InternalSourceId = internalRecords(i).SourceId
         mr.InternalRecordId = internalRecords(i).RecordId
+        mr.InternalStableRowKey = internalRecords(i).StableRowKey
 
         Dim matched As Boolean
         matched = TryExactMatch(internalRecords(i), externalRecords, combinedIndex, "EXACT_COMBINEDKEY", mr, summary)
@@ -56,6 +57,7 @@ Private Function TryExactMatch(ByRef internalRecord As ClientRecord, ByRef exter
         idx = candidates(1)
         mr.ExternalSourceId = externalRecords(idx).SourceId
         mr.ExternalRecordId = externalRecords(idx).RecordId
+        mr.ExternalStableRowKey = externalRecords(idx).StableRowKey
         mr.MatchReason = reason
         mr.MatchScore = 1#
         mr.KeysUsed = key
@@ -105,6 +107,7 @@ Private Function TryFuzzyMatch(ByRef internalRecord As ClientRecord, ByRef exter
     If bestScore >= THRESHOLD_FUZZY Then
         mr.ExternalSourceId = externalRecords(bestIdx).SourceId
         mr.ExternalRecordId = externalRecords(bestIdx).RecordId
+        mr.ExternalStableRowKey = externalRecords(bestIdx).StableRowKey
         mr.MatchReason = "FUZZY_BLOCKED_NAME_ADDR"
         mr.MatchScore = bestScore
         mr.KeysUsed = blockKey

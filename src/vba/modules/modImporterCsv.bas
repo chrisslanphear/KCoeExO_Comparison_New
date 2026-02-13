@@ -1,7 +1,7 @@
 Attribute VB_Name = "modImporterCsv"
 Option Explicit
 
-Public Function modImporterCsv_Load(ByVal filePath As String, ByVal headerRowSetting As Variant, ByVal headerSearchMax As Long, ByVal delimiterSetting As String) As Variant
+Public Function modImporterCsv_Load(ByVal filePath As String, ByVal headerRowSetting As Variant, ByVal headerSearchMax As Long, ByVal delimiterSetting As String, Optional ByVal runId As String = "", Optional ByVal logContext As String = "") As Variant
     Dim fso As Object, ts As Object
     Dim content As String
     Dim r As Long, c As Long
@@ -52,16 +52,18 @@ Public Function modImporterCsv_Load(ByVal filePath As String, ByVal headerRowSet
     If warnings.Count > 0 Then
         Dim i As Long
         Dim maxDetailLogs As Long
+        Dim componentName As String
         maxDetailLogs = 25
+        componentName = BuildComponentName(logContext)
         For i = 1 To warnings.Count
             If i <= maxDetailLogs Then
-                modLogger_Log LogWarn, "ImporterCsv", CStr(warnings(i))
+                modLogger_Log LogWarn, componentName, CStr(warnings(i)), "", runId
             End If
         Next i
         If warnings.Count > maxDetailLogs Then
-            modLogger_Log LogWarn, "ImporterCsv", "Additional CSV recovery warnings were suppressed.", "SuppressedCount=" & CStr(warnings.Count - maxDetailLogs)
+            modLogger_Log LogWarn, componentName, "Additional CSV recovery warnings were suppressed.", "SuppressedCount=" & CStr(warnings.Count - maxDetailLogs), runId
         End If
-        modLogger_Log LogWarn, "ImporterCsv", "CSV import completed with recovered malformed rows.", "RecoveryCount=" & CStr(warnings.Count)
+        modLogger_Log LogWarn, componentName, "CSV import completed with recovered malformed rows.", "RecoveryCount=" & CStr(warnings.Count), runId
     End If
 
     modImporterCsv_Load = data
@@ -229,3 +231,11 @@ Private Sub LogRowWidthWarnings(ByRef rows As Collection, ByRef warnings As Coll
         End If
     Next i
 End Sub
+
+Private Function BuildComponentName(ByVal logContext As String) As String
+    If Len(Trim$(logContext)) > 0 Then
+        BuildComponentName = "ImporterCsv." & Trim$(logContext)
+    Else
+        BuildComponentName = "ImporterCsv"
+    End If
+End Function

@@ -8,8 +8,10 @@ Option Explicit
 Public RunId As String
 Public InternalSourceId As String
 Public InternalRecordId As String
+Public InternalStableRowKey As String
 Public ExternalSourceId As String
 Public ExternalRecordId As String
+Public ExternalStableRowKey As String
 Public MatchReason As String
 Public MatchScore As Double
 Public KeysUsed As String

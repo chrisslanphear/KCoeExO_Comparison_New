@@ -50,7 +50,7 @@ Public Sub AppendMatchResults(ByVal RunId As String, ByRef results() As MatchRes
     rowCount = UBound(results) - LBound(results) + 1
     If rowCount <= 0 Then Exit Sub
 
-    ReDim arr(1 To rowCount, 1 To 22)
+    ReDim arr(1 To rowCount, 1 To 24)
 
     For i = LBound(results) To UBound(results)
         outRow = i - LBound(results) + 1
@@ -58,17 +58,19 @@ Public Sub AppendMatchResults(ByVal RunId As String, ByRef results() As MatchRes
 
         arr(outRow, 2) = results(i).InternalSourceId
         arr(outRow, 3) = results(i).InternalRecordId
-        FillClientForResult internalRecords, results(i).InternalRecordId, arr, outRow, 4
+        arr(outRow, 4) = results(i).InternalStableRowKey
+        FillClientForResult internalRecords, results(i).InternalStableRowKey, results(i).InternalRecordId, arr, outRow, 5
 
-        arr(outRow, 10) = results(i).ExternalSourceId
-        arr(outRow, 11) = results(i).ExternalRecordId
-        FillClientForResult externalRecords, results(i).ExternalRecordId, arr, outRow, 12
+        arr(outRow, 11) = results(i).ExternalSourceId
+        arr(outRow, 12) = results(i).ExternalRecordId
+        arr(outRow, 13) = results(i).ExternalStableRowKey
+        FillClientForResult externalRecords, results(i).ExternalStableRowKey, results(i).ExternalRecordId, arr, outRow, 14
 
-        arr(outRow, 18) = results(i).MatchReason
-        arr(outRow, 19) = results(i).MatchScore
-        arr(outRow, 20) = results(i).KeysUsed
-        arr(outRow, 21) = results(i).IsPrimaryMatch
-        arr(outRow, 22) = results(i).Notes
+        arr(outRow, 20) = results(i).MatchReason
+        arr(outRow, 21) = results(i).MatchScore
+        arr(outRow, 22) = results(i).KeysUsed
+        arr(outRow, 23) = results(i).IsPrimaryMatch
+        arr(outRow, 24) = results(i).Notes
     Next i
 
     modWorkbookContract_AppendRow "tbl_MatchResults", arr
@@ -85,10 +87,11 @@ Public Function LoadBaseline() As Variant
     LoadBaseline = modWorkbookContract_ReadTableData("tbl_Baseline")
 End Function
 
-    Private Sub FillClientForResult(ByRef records() As ClientRecord, ByVal recordId As String, ByRef arr() As Variant, ByVal rowIdx As Long, ByVal colStart As Long)
-        Dim i As Long
+Private Sub FillClientForResult(ByRef records() As ClientRecord, ByVal stableRowKey As String, ByVal recordId As String, ByRef arr() As Variant, ByVal rowIdx As Long, ByVal colStart As Long)
+    Dim i As Long
+    If Len(stableRowKey) > 0 Then
         For i = LBound(records) To UBound(records)
-            If records(i).recordId = recordId Then
+            If records(i).StableRowKey = stableRowKey Then
                 arr(rowIdx, colStart) = records(i).ClientNameRaw
                 arr(rowIdx, colStart + 1) = records(i).Address1Raw
                 arr(rowIdx, colStart + 2) = records(i).CityRaw
@@ -98,4 +101,17 @@ End Function
                 Exit Sub
             End If
         Next i
-    End Sub
+    End If
+
+    For i = LBound(records) To UBound(records)
+        If records(i).RecordId = recordId Then
+            arr(rowIdx, colStart) = records(i).ClientNameRaw
+            arr(rowIdx, colStart + 1) = records(i).Address1Raw
+            arr(rowIdx, colStart + 2) = records(i).CityRaw
+            arr(rowIdx, colStart + 3) = records(i).StateRaw
+            arr(rowIdx, colStart + 4) = records(i).Zip5
+            arr(rowIdx, colStart + 5) = records(i).TaxIdMasked
+            Exit Sub
+        End If
+    Next i
+End Sub

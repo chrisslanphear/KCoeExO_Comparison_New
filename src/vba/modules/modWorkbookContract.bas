@@ -11,8 +11,8 @@ End Sub
 Public Function modWorkbookContract_GetMatchResultsHeaders() As Variant
     modWorkbookContract_GetMatchResultsHeaders = Array( _
         "RunId", _
-        "InternalSourceId", "InternalRecordId", "InternalName", "InternalAddress", "InternalCity", "InternalState", "InternalZip5", "InternalTaxIdMasked", _
-        "ExternalSourceId", "ExternalRecordId", "ExternalName", "ExternalAddress", "ExternalCity", "ExternalState", "ExternalZip5", "ExternalTaxIdMasked", _
+        "InternalSourceId", "InternalRecordId", "InternalStableRowKey", "InternalName", "InternalAddress", "InternalCity", "InternalState", "InternalZip5", "InternalTaxIdMasked", _
+        "ExternalSourceId", "ExternalRecordId", "ExternalStableRowKey", "ExternalName", "ExternalAddress", "ExternalCity", "ExternalState", "ExternalZip5", "ExternalTaxIdMasked", _
         "MatchReason", "MatchScore", "KeysUsed", "IsPrimaryMatch", "Notes")
 End Function
 
@@ -109,6 +109,13 @@ End Sub
 
 Private Sub EnsureHeaders(ByVal lo As ListObject, ByVal headers As Variant)
     Dim i As Long
+    Dim requiredCols As Long
+    requiredCols = UBound(headers) + 1
+
+    If lo.HeaderRowRange.Columns.Count < requiredCols Then
+        lo.Resize lo.Range.Resize(lo.Range.Rows.Count, requiredCols)
+    End If
+
     For i = 1 To UBound(headers) + 1
         If lo.HeaderRowRange.Cells(1, i).Value2 <> headers(i - 1) Then
             lo.HeaderRowRange.Cells(1, i).Value2 = headers(i - 1)

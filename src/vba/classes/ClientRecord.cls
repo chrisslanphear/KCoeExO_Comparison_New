@@ -8,6 +8,7 @@ Option Explicit
 Public SourceId As String
 Public SourceType As String
 Public RecordId As String
+Public StableRowKey As String
 Public ClientNameRaw As String
 Public ClientNameNorm As String
 Public Address1Raw As String

@@ -37,8 +37,8 @@ External sources (ExOs)
 Table schemas
 tbl_MatchResults
 - RunId
-- InternalSourceId, InternalRecordId, InternalName, InternalAddress, InternalCity, InternalState, InternalZip5, InternalTaxIdMasked
-- ExternalSourceId, ExternalRecordId, ExternalName, ExternalAddress, ExternalCity, ExternalState, ExternalZip5, ExternalTaxIdMasked
+- InternalSourceId, InternalRecordId, InternalStableRowKey, InternalName, InternalAddress, InternalCity, InternalState, InternalZip5, InternalTaxIdMasked
+- ExternalSourceId, ExternalRecordId, ExternalStableRowKey, ExternalName, ExternalAddress, ExternalCity, ExternalState, ExternalZip5, ExternalTaxIdMasked
 - MatchReason, MatchScore, KeysUsed, IsPrimaryMatch, Notes
 
 tbl_RunHistory
@@ -58,5 +58,5 @@ tbl_Log
 
 Assumptions
 - Internal table headers are discoverable via global header synonyms.
-- CSV parsing is minimal and intended for standard delimited files.
+- CSV parsing supports RFC-style quoting, malformed-row recovery, and warning logs.
 - Tax ID is optional and masked; raw digits never write to sheets.
