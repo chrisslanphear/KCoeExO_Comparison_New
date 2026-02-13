@@ -46,6 +46,8 @@ Completed
    `tests/fixtures/live-golden/parity-baseline-live.json`.
 10. Live baseline template generator added:
     `powershell -ExecutionPolicy Bypass -File .\\scripts\\build_live_baseline_template.ps1`
+11. Live baseline calibration script added:
+    `powershell -ExecutionPolicy Bypass -File .\\scripts\\calibrate_live_baseline.ps1`
 
 ## Verification Commands
 
@@ -58,9 +60,16 @@ Completed
 4. Config resolution verification:
    `powershell -ExecutionPolicy Bypass -File .\\scripts\\verify_config_resolution.ps1`
 
+## Live Baseline Calibration Workflow
+
+1. Run live regression with parity enabled so `dist\\regression-summary.csv` contains current observations.
+2. Calibrate baseline from the latest summary:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\calibrate_live_baseline.ps1 -ReportPath ".\\dist\\regression-summary.csv" -OutputPath ".\\tests\\fixtures\\live-golden\\parity-baseline-live.json" -MatchedCountPaddingPercent 25`
+3. Re-run live regression using the calibrated baseline and review parity warnings.
+4. Commit baseline changes only after business-owner review.
+
 ## Next Backlog
 
 1. Automate VBA export/import/build/sign scripts (replace placeholders in `scripts/export_vba.ps1`, `scripts/import_vba.ps1`, `scripts/build_addin.ps1`).
-2. Tune pinned live baseline ranges/reason distributions from approved production snapshots.
-3. Run performance tests with expected production volumes and capture runtime baselines.
-4. Add warning-trend thresholds (reporting first, optional gating later).
+2. Run performance tests with expected production volumes and capture runtime baselines.
+3. Add warning-trend thresholds (reporting first, optional gating later).

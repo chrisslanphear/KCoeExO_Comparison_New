@@ -1,37 +1,57 @@
-{
-    "label": "live-golden-v1",
-    "defaults": {
-        "matched_count_tolerance_percent": 30,
-        "reason_distribution_tolerance_percent": 30
-    },
-    "cases": [
-        {
-            "source": "PTC",
-            "scenario": "Normal",
-            "expected_matched_count_min": 3,
-            "expected_matched_count_max": 20,
-            "expected_reason_distribution": {}
-        },
-        {
-            "source": "PWM",
-            "scenario": "Normal",
-            "expected_matched_count_min": 10,
-            "expected_matched_count_max": 60,
-            "expected_reason_distribution": {}
-        },
-        {
-            "source": "PRM",
-            "scenario": "Normal",
-            "expected_matched_count_min": 1,
-            "expected_matched_count_max": 20,
-            "expected_reason_distribution": {}
-        },
-        {
-            "source": "PWM",
-            "scenario": "Malformed",
-            "expected_matched_count_min": 10,
-            "expected_matched_count_max": 60,
-            "expected_reason_distribution": {}
-        }
-    ]
+﻿{
+    "label":  "live-golden-20260213-2224",
+    "defaults":  {
+                     "matched_count_tolerance_percent":  30,
+                     "reason_distribution_tolerance_percent":  30
+                 },
+    "cases":  [
+                  {
+                      "source":  "PTC",
+                      "scenario":  "Normal",
+                      "expected_matched_count_min":  3,
+                      "expected_matched_count_max":  7,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_NAME_ZIP":  0.52,
+                                                           "NO_MATCH":  99.48
+                                                       },
+                      "reason_distribution_tolerance_percent":  30
+                  },
+                  {
+                      "source":  "PWM",
+                      "scenario":  "Normal",
+                      "expected_matched_count_min":  16,
+                      "expected_matched_count_max":  28,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  0.62,
+                                                           "EXACT_NAME_STATE":  0.41,
+                                                           "EXACT_NAME_ZIP":  1.24,
+                                                           "NO_MATCH":  97.73
+                                                       },
+                      "reason_distribution_tolerance_percent":  30
+                  },
+                  {
+                      "source":  "PRM",
+                      "scenario":  "Normal",
+                      "expected_matched_count_min":  1,
+                      "expected_matched_count_max":  3,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_NAME_ZIP":  0.21,
+                                                           "NO_MATCH":  99.79
+                                                       },
+                      "reason_distribution_tolerance_percent":  30
+                  },
+                  {
+                      "source":  "PWM",
+                      "scenario":  "Malformed",
+                      "expected_matched_count_min":  16,
+                      "expected_matched_count_max":  28,
+                      "expected_reason_distribution":  {
+                                                           "EXACT_COMBINEDKEY":  0.62,
+                                                           "EXACT_NAME_STATE":  0.41,
+                                                           "EXACT_NAME_ZIP":  1.24,
+                                                           "NO_MATCH":  97.73
+                                                       },
+                      "reason_distribution_tolerance_percent":  30
+                  }
+              ]
 }

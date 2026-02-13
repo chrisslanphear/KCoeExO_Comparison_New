@@ -71,3 +71,10 @@ Config Resolution
 - Run:
   - `powershell -ExecutionPolicy Bypass -File .\scripts\build_live_baseline_template.ps1`
 - Expected: `tests/fixtures/live-golden/parity-baseline-live.json` (or provided output path) is created with the required schema.
+
+8. Calibrate live baseline from latest run summary
+- Run:
+  - `powershell -ExecutionPolicy Bypass -File .\scripts\calibrate_live_baseline.ps1 -ReportPath ".\dist\regression-summary.csv" -OutputPath ".\tests\fixtures\live-golden\parity-baseline-live.json"`
+- Default behavior excludes rows where `ReviewRequired=True`.
+- If calibration should include flagged runs:
+  - add `-IncludeReviewRequired`

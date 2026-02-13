@@ -305,6 +305,19 @@ function Get-ReasonDistributionForRun {
     }
 }
 
+function Get-ReasonDistributionPercentJson {
+    param([object]$ReasonStats)
+    if ($null -eq $ReasonStats -or $ReasonStats.Total -le 0) {
+        return "{}"
+    }
+
+    $ordered = [ordered]@{}
+    foreach ($reason in ($ReasonStats.Counts.Keys | Sort-Object)) {
+        $ordered[$reason] = [Math]::Round(($ReasonStats.Counts[$reason] / [double]$ReasonStats.Total) * 100, 2)
+    }
+    return ($ordered | ConvertTo-Json -Compress)
+}
+
 function New-MalformedCsvFromSource {
     param([string]$SourcePath, [string]$DestinationPath)
     $content = Get-Content -Path $SourcePath -Raw
@@ -500,6 +513,7 @@ try {
         $matchRowsForRun = Count-MatchResultsByRunId -WorkbookObject $workbook -RunId $lastRunId
         $runMetrics = Get-RunHistoryMetricsForRun -WorkbookObject $workbook -RunId $lastRunId
         $reasonStats = Get-ReasonDistributionForRun -WorkbookObject $workbook -RunId $lastRunId
+        $observedReasonDistribution = Get-ReasonDistributionPercentJson -ReasonStats $reasonStats
         $logCounts = Get-LogCountsForRunId -WorkbookObject $workbook -RunId $lastRunId
         $warnDetails = Get-WarnDetailsForRunId -WorkbookObject $workbook -RunId $lastRunId
         $postImporterWarnCount = Get-ImporterCsvWarnCount -WorkbookObject $workbook
@@ -629,6 +643,8 @@ try {
             MatchedCountForRun = $runMetrics.MatchedCount
             AmbiguousCountForRun = $runMetrics.AmbiguousCount
             NoMatchCountForRun = $runMetrics.NoMatchCount
+            ReasonCountTotal = $reasonStats.Total
+            ObservedReasonDistribution = $observedReasonDistribution
             ReviewRequired = $runMetrics.ReviewRequired
             ReviewFlagCount = $runMetrics.ReviewFlagCount
             ReviewFlagSummary = $runMetrics.ReviewFlagSummary
@@ -660,8 +676,8 @@ finally {
 
 Write-Host "Regression run summary:"
 $results |
-    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel |
-    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel -AutoSize
+    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReasonCountTotal, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel |
+    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReasonCountTotal, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel -AutoSize
 
 $results | Export-Csv -Path $reportFullPath -NoTypeInformation
 Write-Host ("Regression report written: " + $reportFullPath)
