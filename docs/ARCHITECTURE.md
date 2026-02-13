@@ -23,6 +23,7 @@ Validation and defaults
 Launcher UI
 - `InitializeWorkbook` creates/refreshes the launcher sheet.
 - Users select Internal Table, SourceId, external file, and mode, then click Run.
+- Launcher shows a run-review panel (`Last Run Id`, `Review Required`, `Review Summary`) fed from latest `tbl_RunHistory`.
 
 Internal file import
 - Users load monthly internal data from a CSV or XLSX file.
@@ -47,6 +48,7 @@ tbl_RunHistory
 - InternalCount, ExternalCount
 - MatchedCount, AmbiguousCount, NoMatchCount
 - DurationSeconds, Mode
+- ReviewRequired, ReviewFlagCount, ReviewFlagSummary
 
 tbl_Baseline
 - InternalCombinedKey, ExternalSourceId
@@ -60,3 +62,4 @@ Assumptions
 - Internal table headers are discoverable via global header synonyms.
 - CSV parsing supports RFC-style quoting, malformed-row recovery, and warning logs.
 - Tax ID is optional and masked; raw digits never write to sheets.
+- Duplicate source identifiers are disambiguated into deterministic stable keys and surfaced as review-required run flags.

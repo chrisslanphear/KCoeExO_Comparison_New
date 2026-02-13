@@ -20,7 +20,8 @@ Public Function modWorkbookContract_GetRunHistoryHeaders() As Variant
     modWorkbookContract_GetRunHistoryHeaders = Array( _
         "RunId", "RunTimestamp", "InternalTableName", "InternalFileName", "InternalFileTimestamp", _
         "ExternalSourceId", "ExternalFileName", _
-        "InternalCount", "ExternalCount", "MatchedCount", "AmbiguousCount", "NoMatchCount", "DurationSeconds", "Mode")
+        "InternalCount", "ExternalCount", "MatchedCount", "AmbiguousCount", "NoMatchCount", "DurationSeconds", "Mode", _
+        "ReviewRequired", "ReviewFlagCount", "ReviewFlagSummary")
 End Function
 
 Public Function modWorkbookContract_GetBaselineHeaders() As Variant

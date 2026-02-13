@@ -77,8 +77,7 @@ End Function
 
 Public Function modUtils_BuildStableRowKey(ByVal sourceId As String, ByVal recordId As String, ByVal clientNameNorm As String, ByVal address1Norm As String, ByVal cityNorm As String, ByVal stateNorm As String, ByVal zip5 As String) As String
     Dim sourcePart As String
-    sourcePart = UCase$(Trim$(sourceId))
-    If Len(sourcePart) = 0 Then sourcePart = "UNKNOWN"
+    sourcePart = modUtils_NormalizeSourceIdPart(sourceId)
 
     If Len(Trim$(recordId)) > 0 And Len(Trim$(sourceId)) > 0 Then
         modUtils_BuildStableRowKey = sourcePart & "|" & Trim$(recordId)
@@ -86,14 +85,38 @@ Public Function modUtils_BuildStableRowKey(ByVal sourceId As String, ByVal recor
     End If
 
     Dim fingerprint As String
-    fingerprint = sourcePart & "|" & _
+    fingerprint = modUtils_BuildIdentityFingerprint(clientNameNorm, address1Norm, cityNorm, stateNorm, zip5)
+
+    modUtils_BuildStableRowKey = sourcePart & "|GEN|" & modUtils_HashStableText(fingerprint)
+End Function
+
+Public Function modUtils_BuildIdentityFingerprint(ByVal clientNameNorm As String, ByVal address1Norm As String, ByVal cityNorm As String, ByVal stateNorm As String, ByVal zip5 As String) As String
+    modUtils_BuildIdentityFingerprint = _
         UCase$(Trim$(clientNameNorm)) & "|" & _
         UCase$(Trim$(address1Norm)) & "|" & _
         UCase$(Trim$(cityNorm)) & "|" & _
         UCase$(Trim$(stateNorm)) & "|" & _
         UCase$(Trim$(zip5))
+End Function
 
-    modUtils_BuildStableRowKey = sourcePart & "|GEN|" & modUtils_HashStableText(fingerprint)
+Public Function modUtils_BuildDisambiguatedStableRowKey(ByVal sourceId As String, ByVal recordId As String, ByVal identityFingerprint As String, Optional ByVal salt As Long = 0) As String
+    Dim sourcePart As String
+    sourcePart = modUtils_NormalizeSourceIdPart(sourceId)
+
+    Dim baseKey As String
+    If Len(Trim$(recordId)) > 0 Then
+        baseKey = sourcePart & "|" & Trim$(recordId)
+    Else
+        baseKey = sourcePart & "|GEN"
+    End If
+
+    Dim hashInput As String
+    hashInput = baseKey & "|" & UCase$(Trim$(identityFingerprint))
+    If salt > 0 Then
+        hashInput = hashInput & "|SALT=" & CStr(salt)
+    End If
+
+    modUtils_BuildDisambiguatedStableRowKey = baseKey & "|DUP|" & modUtils_HashStableText(hashInput)
 End Function
 
 Public Function modUtils_HashStableText(ByVal raw As String) As String
@@ -114,6 +137,13 @@ Public Function modUtils_HashStableText(ByVal raw As String) As String
     Next i
 
     modUtils_HashStableText = Right$("00000000" & Hex$(CLng(hashValue)), 8)
+End Function
+
+Private Function modUtils_NormalizeSourceIdPart(ByVal sourceId As String) As String
+    modUtils_NormalizeSourceIdPart = UCase$(Trim$(sourceId))
+    If Len(modUtils_NormalizeSourceIdPart) = 0 Then
+        modUtils_NormalizeSourceIdPart = "UNKNOWN"
+    End If
 End Function
 
 Public Function modUtils_HasArray(ByVal v As Variant) As Boolean

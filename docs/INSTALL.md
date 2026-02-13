@@ -11,6 +11,7 @@ Notes
 - If add-in-side config is missing, it falls back to `config` next to the active workbook.
 - A custom config path can still be supplied through `RunSpec.ConfigRootPath` for admin/testing use.
 - Non-technical users should start with the `ClientMatcher_Launcher` sheet and follow its steps.
+- If launcher status shows `Complete (Review Required)`, users should review `tbl_Log` entries for that `RunId` before using outputs.
 - Monthly internal data should be loaded via the launcher using a CSV or XLSX file.
 
 Packaging

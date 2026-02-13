@@ -21,6 +21,14 @@ Regression Harness
   - Check `tbl_MatchResults` reason distribution (`NO_MATCH`, exact reason mix).
   - Treat as parity drift signal, not automatic harness failure (current policy).
 
+2a. Run completes with `Review Required`
+- Symptom: launcher shows `Complete (Review Required): <RunId>` and/or regression output shows `ReviewRequired = True`.
+- Cause: critical identity integrity signal (for example duplicate `SourceId|RecordId` with conflicting normalized identity, or stable-key collision handling).
+- Action:
+  - Filter `tbl_Log` by the run id.
+  - Start with `Component = Identity` entries.
+  - Review `ReviewFlagSummary` in `tbl_RunHistory` and validate affected rows before downstream use.
+
 3. Warning spikes (for example PRM warnings)
 - Symptom: high `WarnCount` while `ErrorCount = 0`.
 - Cause: recoverable parser/header conditions or source-specific data quirks.
@@ -28,6 +36,14 @@ Regression Harness
   - Review `WarnCountByComponent` and `TopWarnings` columns in `dist/regression-summary.csv`.
   - Filter `tbl_Log` by run id and inspect repeated warning patterns.
   - Raise issue only if warning trend changes materially release-over-release.
+
+3a. Live parity drift warnings
+- Symptom: run passes, but `MatchedCountDriftPercent` or `ReasonDistributionDriftPercent` is elevated.
+- Cause: observed live behavior moved outside pinned baseline tolerances/ranges.
+- Action:
+  - Confirm the baseline file in use (`BaselineLabel` and `-ParityBaselinePath`).
+  - For live runs, use `tests/fixtures/live-golden/parity-baseline-live.json`.
+  - Update ranges/distributions only after approved baseline review.
 
 4. Malformed CSV behavior
 - Symptom: malformed scenario logs `ImporterCsv` warnings.
@@ -50,3 +66,8 @@ Config Resolution
 - Run:
   - `powershell -ExecutionPolicy Bypass -File .\scripts\verify_config_resolution.ps1`
 - Expected: all scenarios pass (add-in preferred, workbook fallback, explicit override honored).
+
+7. Build/update live baseline template
+- Run:
+  - `powershell -ExecutionPolicy Bypass -File .\scripts\build_live_baseline_template.ps1`
+- Expected: `tests/fixtures/live-golden/parity-baseline-live.json` (or provided output path) is created with the required schema.

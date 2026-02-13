@@ -7,6 +7,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     summary.RunTimestamp = Now
     Dim runLogId As String
     runLogId = modUtils_NewRunId()
+    summary.RunId = runLogId
     Dim startTime As Double
     startTime = Timer
 
@@ -18,6 +19,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     If Not modValidation_ValidateRunSpec(runSpec, userMsg) Then
         modLogger_Log LogWarn, "Validation", userMsg, "RunSpec", runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
+        summary.RunId = ""
         Set RunAndWriteOutputs = summary
         Exit Function
     End If
@@ -29,6 +31,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
         userMsg = "Config folder not found next to the workbook. Please place the 'config' folder beside the workbook and try again."
         modLogger_Log LogWarn, "Validation", userMsg, "ConfigRoot=" & configRoot, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
+        summary.RunId = ""
         Set RunAndWriteOutputs = summary
         Exit Function
     End If
@@ -37,6 +40,7 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
         userMsg = "Source config not found for " & runSpec.ExternalSourceId & ". Please check the config/sources folder."
         modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
+        summary.RunId = ""
         Set RunAndWriteOutputs = summary
         Exit Function
     End If
@@ -50,9 +54,12 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     Dim externalData As Variant
     externalData = LoadExternalData(runSpec, sourceConfig, runLogId)
 
+    Dim reviewFlags As Collection
+    Set reviewFlags = New Collection
+
     Dim internalRecords() As ClientRecord
     Dim internalHeaderMap As Object
-    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms, internalHeaderMap, runLogId)
+    internalRecords = LoadInternalRecords(runSpec.InternalTableName, globalSynonyms, internalHeaderMap, runLogId, reviewFlags)
 
     Dim externalRecords() As ClientRecord
     Dim externalHeaderRow As Long
@@ -65,11 +72,12 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
                   "Please update the file or the source config and try again."
         modLogger_Log LogWarn, "Validation", userMsg, "SourceId=" & runSpec.ExternalSourceId, runLogId
         MsgBox userMsg, vbExclamation, "ClientMatcher"
+        summary.RunId = ""
         Set RunAndWriteOutputs = summary
         Exit Function
     End If
 
-    externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL", runLogId)
+    externalRecords = BuildRecordsFromDataWithMap(externalData, sourceConfig, externalHeaderMap, externalHeaderRow, runSpec.ExternalSourceId, "EXTERNAL", runLogId, reviewFlags)
 
     summary.InternalTableName = runSpec.InternalTableName
     summary.InternalFileName = modUtils_FileNameFromPath(runSpec.InternalFilePath)
@@ -83,14 +91,15 @@ Public Function RunAndWriteOutputs(ByVal runSpec As RunSpec) As RunSummary
     Dim results() As MatchResult
     results = modMatcher_Match(internalRecords, externalRecords, runSpec.Mode, summary)
 
+    PopulateReviewFields summary, reviewFlags
+    summary.DurationSeconds = Round(Timer - startTime, 2)
+
     Dim store As RunStoreWorkbook
     Set store = New RunStoreWorkbook
-    summary.RunId = runLogId
     summary.RunId = store.AppendRun(summary)
     store.AppendMatchResults summary.RunId, results, internalRecords, externalRecords
     store.UpsertBaseline BuildBaselineItems(results, internalRecords, summary)
 
-    summary.DurationSeconds = Round(Timer - startTime, 2)
     Set RunAndWriteOutputs = summary
     Exit Function
 
@@ -123,7 +132,7 @@ Private Function LoadExternalData(ByVal runSpec As RunSpec, ByRef sourceConfig A
     End If
 End Function
 
-Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object, ByRef headerMap As Object, ByVal runId As String) As ClientRecord()
+Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSynonyms As Object, ByRef headerMap As Object, ByVal runId As String, ByRef reviewFlags As Collection) As ClientRecord()
     Dim lo As ListObject
     Set lo = modUtils_GetListObject(ActiveWorkbook, tableName)
     If lo Is Nothing Then Err.Raise 5, , "Internal table not found: " & tableName
@@ -145,7 +154,7 @@ Private Function LoadInternalRecords(ByVal tableName As String, ByRef globalSyno
         Next i
     End If
 
-    LoadInternalRecords = BuildRecordsFromTableData(data, headerMap, "INTERNAL", "INTERNAL", runId)
+    LoadInternalRecords = BuildRecordsFromTableData(data, headerMap, "INTERNAL", "INTERNAL", runId, reviewFlags)
 End Function
 
 Private Function BuildHeaderMapForData(ByRef data As Variant, ByRef sourceConfig As Object, ByRef globalSynonyms As Object, ByRef headerRow As Long) As Object
@@ -173,22 +182,24 @@ Private Function BuildHeaderMapForData(ByRef data As Variant, ByRef sourceConfig
     Set BuildHeaderMapForData = headerMap
 End Function
 
-Private Function BuildRecordsFromDataWithMap(ByRef data As Variant, ByRef sourceConfig As Object, ByRef headerMap As Object, ByVal headerRow As Long, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String) As ClientRecord()
+Private Function BuildRecordsFromDataWithMap(ByRef data As Variant, ByRef sourceConfig As Object, ByRef headerMap As Object, ByVal headerRow As Long, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String, ByRef reviewFlags As Collection) As ClientRecord()
     Dim records() As ClientRecord
     Dim body As Variant
     body = SliceData(data, headerRow + 1)
-    records = BuildRecordsFromTableData(body, headerMap, sourceId, sourceType, runId)
+    records = BuildRecordsFromTableData(body, headerMap, sourceId, sourceType, runId, reviewFlags)
 
     ApplyFieldOverrides records, sourceConfig
     BuildRecordsFromDataWithMap = records
 End Function
 
-Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMap As Object, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String) As ClientRecord()
+Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMap As Object, ByVal sourceId As String, ByVal sourceType As String, ByVal runId As String, ByRef reviewFlags As Collection) As ClientRecord()
     Dim rowCount As Long, i As Long
     rowCount = UBound(data, 1)
     Dim records() As ClientRecord
     Dim stableKeyIndex As Object
+    Dim sourceRecordFingerprintIndex As Object
     Set stableKeyIndex = CreateObject("Scripting.Dictionary")
+    Set sourceRecordFingerprintIndex = CreateObject("Scripting.Dictionary")
     ReDim records(1 To rowCount) As ClientRecord
 
     For i = 1 To rowCount
@@ -224,17 +235,44 @@ Private Function BuildRecordsFromTableData(ByRef data As Variant, ByRef headerMa
         rec.NameKey = modKeys_BuildNameKey(rec.ClientNameNorm)
         rec.AddrKey = modKeys_BuildAddrKey(rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
         rec.CombinedKey = modKeys_BuildCombinedKey(rec.NameKey, rec.AddrKey, rec.Zip5)
-        rec.StableRowKey = modUtils_BuildStableRowKey(rec.SourceId, rawRecordId, rec.ClientNameNorm, rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
 
-        Dim keySignature As String
-        keySignature = rec.RecordId & "|" & rec.ClientNameNorm & "|" & rec.Address1Norm & "|" & rec.CityNorm & "|" & rec.StateNorm & "|" & rec.Zip5
-        If stableKeyIndex.Exists(rec.StableRowKey) Then
-            If stableKeyIndex(rec.StableRowKey) <> keySignature Then
-                modLogger_Log LogWarn, "Identity", "StableRowKey collision detected; using first occurrence.", _
-                    "Source=" & sourceId & "; Row=" & CStr(i) & "; StableRowKey=" & rec.StableRowKey, runId
+        Dim fingerprint As String
+        fingerprint = modUtils_BuildIdentityFingerprint(rec.ClientNameNorm, rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
+
+        Dim stableKeyCandidate As String
+        stableKeyCandidate = modUtils_BuildStableRowKey(rec.SourceId, rawRecordId, rec.ClientNameNorm, rec.Address1Norm, rec.CityNorm, rec.StateNorm, rec.Zip5)
+
+        If Len(Trim$(rec.SourceId)) > 0 And Len(Trim$(rawRecordId)) > 0 Then
+            Dim sourceRecordKey As String
+            sourceRecordKey = UCase$(Trim$(rec.SourceId)) & "|" & Trim$(rawRecordId)
+            If sourceRecordFingerprintIndex.Exists(sourceRecordKey) Then
+                If CStr(sourceRecordFingerprintIndex(sourceRecordKey)) <> fingerprint Then
+                    stableKeyCandidate = modUtils_BuildDisambiguatedStableRowKey(rec.SourceId, rawRecordId, fingerprint)
+                    modLogger_Log LogWarn, "Identity", "Duplicate SourceId+RecordId detected; disambiguated stable key generated.", _
+                        "SourceRecordKey=" & sourceRecordKey & "; Row=" & CStr(i) & "; NewStableRowKey=" & stableKeyCandidate, runId
+                    AddReviewFlag reviewFlags, "Identity collision for " & sourceRecordKey & "; disambiguated stable key assigned."
+                End If
+            Else
+                sourceRecordFingerprintIndex(sourceRecordKey) = fingerprint
             End If
-        Else
-            stableKeyIndex(rec.StableRowKey) = keySignature
+        End If
+
+        Dim salt As Long
+        salt = 0
+        Do While stableKeyIndex.Exists(stableKeyCandidate) And CStr(stableKeyIndex(stableKeyCandidate)) <> fingerprint
+            salt = salt + 1
+            stableKeyCandidate = modUtils_BuildDisambiguatedStableRowKey(rec.SourceId, rawRecordId, fingerprint, salt)
+        Loop
+
+        If salt > 0 Then
+            modLogger_Log LogWarn, "Identity", "StableRowKey hash collision resolved with salted disambiguation.", _
+                "Source=" & sourceId & "; Row=" & CStr(i) & "; StableRowKey=" & stableKeyCandidate & "; Salt=" & CStr(salt), runId
+            AddReviewFlag reviewFlags, "StableRowKey hash collision in source " & sourceId & "; salted key assigned."
+        End If
+
+        rec.StableRowKey = stableKeyCandidate
+        If Not stableKeyIndex.Exists(rec.StableRowKey) Then
+            stableKeyIndex(rec.StableRowKey) = fingerprint
         End If
 
         Set records(i) = rec
@@ -330,7 +368,7 @@ Private Function BuildBaselineItems(ByRef results() As MatchResult, ByRef intern
     ReDim arr(1 To UBound(results), 1 To 7)
     For i = LBound(results) To UBound(results)
         Dim internalKey As String
-        internalKey = FindInternalCombinedKey(internalRecords, results(i).InternalStableRowKey, results(i).InternalRecordId)
+        internalKey = FindInternalCombinedKey(internalRecords, results(i).InternalStableRowKey, results(i).InternalRecordId, summary.RunId)
         arr(i, 1) = internalKey
         arr(i, 2) = results(i).ExternalSourceId
         arr(i, 3) = summary.RunId
@@ -342,7 +380,7 @@ Private Function BuildBaselineItems(ByRef results() As MatchResult, ByRef intern
     BuildBaselineItems = arr
 End Function
 
-Private Function FindInternalCombinedKey(ByRef records() As ClientRecord, ByVal stableRowKey As String, ByVal recordId As String) As String
+Private Function FindInternalCombinedKey(ByRef records() As ClientRecord, ByVal stableRowKey As String, ByVal recordId As String, ByVal runId As String) As String
     Dim i As Long
     If Len(stableRowKey) > 0 Then
         For i = LBound(records) To UBound(records)
@@ -351,14 +389,56 @@ Private Function FindInternalCombinedKey(ByRef records() As ClientRecord, ByVal 
                 Exit Function
             End If
         Next i
+        modLogger_Log LogWarn, "Identity", "StableRowKey was not found while building baseline row.", "StableRowKey=" & stableRowKey & "; RecordId=" & recordId, runId
+        Exit Function
     End If
 
+    modLogger_Log LogWarn, "Identity", "StableRowKey missing while building baseline row; fallback to RecordId lookup was used.", "RecordId=" & recordId, runId
     For i = LBound(records) To UBound(records)
         If records(i).RecordId = recordId Then
             FindInternalCombinedKey = records(i).CombinedKey
             Exit Function
         End If
     Next i
+End Function
+
+Private Sub AddReviewFlag(ByRef reviewFlags As Collection, ByVal flagMessage As String)
+    If reviewFlags Is Nothing Then Exit Sub
+    reviewFlags.Add flagMessage
+End Sub
+
+Private Sub PopulateReviewFields(ByRef summary As RunSummary, ByRef reviewFlags As Collection)
+    summary.ReviewRequired = False
+    summary.ReviewFlagCount = 0
+    summary.ReviewFlagSummary = ""
+
+    If reviewFlags Is Nothing Then Exit Sub
+    If reviewFlags.Count = 0 Then Exit Sub
+
+    summary.ReviewRequired = True
+    summary.ReviewFlagCount = reviewFlags.Count
+    summary.ReviewFlagSummary = BuildReviewFlagSummary(reviewFlags, 3)
+End Sub
+
+Private Function BuildReviewFlagSummary(ByRef reviewFlags As Collection, ByVal maxItems As Long) As String
+    If reviewFlags Is Nothing Then Exit Function
+    If reviewFlags.Count = 0 Then Exit Function
+
+    Dim i As Long
+    Dim cap As Long
+    cap = reviewFlags.Count
+    If cap > maxItems Then cap = maxItems
+
+    Dim parts() As String
+    ReDim parts(1 To cap)
+    For i = 1 To cap
+        parts(i) = CStr(reviewFlags(i))
+    Next i
+
+    BuildReviewFlagSummary = Join(parts, " | ")
+    If reviewFlags.Count > cap Then
+        BuildReviewFlagSummary = BuildReviewFlagSummary & " | +" & CStr(reviewFlags.Count - cap) & " more review flag(s)"
+    End If
 End Function
 
 Private Function BaselineStatusFromReason(ByVal reason As String) As String

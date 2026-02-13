@@ -8,6 +8,7 @@ param(
     [string]$ReportPath = ".\dist\regression-summary.csv",
     [string]$MalformedWorkPath = ".\dist\fixtures\PWM_MALFORMED.csv",
     [string]$ParityBaselinePath = ".\tests\fixtures\synthetic\parity-baseline.json",
+    [string]$BaselineLabel = "",
     [int]$MatchedCountTolerancePercent = -1,
     [int]$ReasonDistributionTolerancePercent = -1,
     [switch]$EnableParityChecks = $false,
@@ -223,6 +224,9 @@ function Get-RunHistoryMetricsForRun {
         MatchedCount = 0
         AmbiguousCount = 0
         NoMatchCount = 0
+        ReviewRequired = $false
+        ReviewFlagCount = 0
+        ReviewFlagSummary = ""
     }
 
     if ([string]::IsNullOrWhiteSpace($RunId)) { return $output }
@@ -233,6 +237,9 @@ function Get-RunHistoryMetricsForRun {
     $matchedCol = Get-ColumnIndex -ListObject $lo -ColumnName "MatchedCount"
     $ambiguousCol = Get-ColumnIndex -ListObject $lo -ColumnName "AmbiguousCount"
     $noMatchCol = Get-ColumnIndex -ListObject $lo -ColumnName "NoMatchCount"
+    $reviewRequiredCol = Get-ColumnIndex -ListObject $lo -ColumnName "ReviewRequired"
+    $reviewFlagCountCol = Get-ColumnIndex -ListObject $lo -ColumnName "ReviewFlagCount"
+    $reviewFlagSummaryCol = Get-ColumnIndex -ListObject $lo -ColumnName "ReviewFlagSummary"
 
     $rows = [int]$lo.DataBodyRange.Rows.Count
     for ($r = 1; $r -le $rows; $r++) {
@@ -240,6 +247,19 @@ function Get-RunHistoryMetricsForRun {
             $output.MatchedCount = [int](Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $matchedCol)
             $output.AmbiguousCount = [int](Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $ambiguousCol)
             $output.NoMatchCount = [int](Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $noMatchCol)
+            if ($reviewRequiredCol -gt 0) {
+                $reviewRequiredRaw = (Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $reviewRequiredCol).ToString().Trim().ToUpperInvariant()
+                $output.ReviewRequired = ($reviewRequiredRaw -eq "TRUE" -or $reviewRequiredRaw -eq "YES" -or $reviewRequiredRaw -eq "1")
+            }
+            if ($reviewFlagCountCol -gt 0) {
+                $flagCountRaw = Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $reviewFlagCountCol
+                if (-not [string]::IsNullOrWhiteSpace($flagCountRaw)) {
+                    $output.ReviewFlagCount = [int]$flagCountRaw
+                }
+            }
+            if ($reviewFlagSummaryCol -gt 0) {
+                $output.ReviewFlagSummary = Get-CellText -DataRange $lo.DataBodyRange -RowIndex $r -ColIndex $reviewFlagSummaryCol
+            }
             break
         }
     }
@@ -301,15 +321,18 @@ function Get-ParityBaselineConfig {
         ReasonDistributionTolerancePercent = 30
     }
     $caseIndex = @{}
+    $label = ""
 
     if (-not (Test-Path -LiteralPath $BaselineFilePath)) {
         return [PSCustomObject]@{
+            Label = $label
             Defaults = $defaults
             Cases = $caseIndex
         }
     }
 
     $raw = Get-Content -Path $BaselineFilePath -Raw | ConvertFrom-Json
+    $label = [string](Get-PropertyValue -InputObject $raw -PropertyName "label" -DefaultValue "")
     $rawDefaults = Get-PropertyValue -InputObject $raw -PropertyName "defaults"
     if ($null -ne $rawDefaults) {
         $defaults.MatchedCountTolerancePercent = [int](Get-PropertyValue -InputObject $rawDefaults -PropertyName "matched_count_tolerance_percent" -DefaultValue $defaults.MatchedCountTolerancePercent)
@@ -331,14 +354,29 @@ function Get-ParityBaselineConfig {
             }
         }
 
+        $expectedMin = -1
+        $expectedMax = -1
+        $expectedMinRaw = Get-PropertyValue -InputObject $item -PropertyName "expected_matched_count_min"
+        $expectedMaxRaw = Get-PropertyValue -InputObject $item -PropertyName "expected_matched_count_max"
+        if ($null -ne $expectedMinRaw -and ($expectedMinRaw.ToString().Trim().Length -gt 0)) {
+            $expectedMin = [int]$expectedMinRaw
+        }
+        if ($null -ne $expectedMaxRaw -and ($expectedMaxRaw.ToString().Trim().Length -gt 0)) {
+            $expectedMax = [int]$expectedMaxRaw
+        }
+
         $key = $source + "|" + $scenario.ToUpperInvariant()
         $caseIndex[$key] = [PSCustomObject]@{
             ExpectedMatchedCount = [int](Get-PropertyValue -InputObject $item -PropertyName "expected_matched_count" -DefaultValue 0)
+            ExpectedMatchedCountMin = $expectedMin
+            ExpectedMatchedCountMax = $expectedMax
             ExpectedReasonDistribution = $expectedReasons
+            ReasonDistributionTolerancePercent = [int](Get-PropertyValue -InputObject $item -PropertyName "reason_distribution_tolerance_percent" -DefaultValue $defaults.ReasonDistributionTolerancePercent)
         }
     }
 
     return [PSCustomObject]@{
+        Label = $label
         Defaults = $defaults
         Cases = $caseIndex
     }
@@ -391,8 +429,18 @@ New-MalformedCsvFromSource -SourcePath $pwmSourcePath -DestinationPath $malforme
 $cases += @{ SourceId = "PWM"; File = $malformedWorkPath; Scenario = "Malformed" }
 
 $parityBaseline = $null
+$baselineLabelToUse = "disabled"
 if ($EnableParityChecks) {
     $parityBaseline = Get-ParityBaselineConfig -BaselineFilePath $parityBaselineFullPath
+    if (-not [string]::IsNullOrWhiteSpace($BaselineLabel)) {
+        $baselineLabelToUse = $BaselineLabel
+    } elseif (-not [string]::IsNullOrWhiteSpace($parityBaseline.Label)) {
+        $baselineLabelToUse = $parityBaseline.Label
+    } else {
+        $baselineLabelToUse = [System.IO.Path]::GetFileNameWithoutExtension($parityBaselineFullPath)
+    }
+} elseif (-not [string]::IsNullOrWhiteSpace($BaselineLabel)) {
+    $baselineLabelToUse = $BaselineLabel
 }
 
 $matchedToleranceToUse = $MatchedCountTolerancePercent
@@ -464,7 +512,7 @@ try {
         $parityWarn = ""
         $parityWarnParts = New-Object System.Collections.ArrayList
 
-        if (-not $statusText.StartsWith("Complete:")) {
+        if (-not $statusText.StartsWith("Complete")) {
             $passed = $false
             $failureReason = "Launcher status did not complete."
         }
@@ -499,21 +547,49 @@ try {
             }
 
             $expectedMatchedCount = 0
+            $expectedMatchedCountMin = -1
+            $expectedMatchedCountMax = -1
             if ($null -ne $baselineCase) {
                 $expectedMatchedCount = [int]$baselineCase.ExpectedMatchedCount
+                $expectedMatchedCountMin = [int]$baselineCase.ExpectedMatchedCountMin
+                $expectedMatchedCountMax = [int]$baselineCase.ExpectedMatchedCountMax
             } elseif ($ExpectedMatchRows -gt 0) {
                 # Backward-compatible fallback for older CLI usage.
                 $expectedMatchedCount = $ExpectedMatchRows
             }
 
-            if ($expectedMatchedCount -gt 0) {
-                $matchedCountDriftPercent = [Math]::Round(([Math]::Abs($runMetrics.MatchedCount - $expectedMatchedCount) / [double]$expectedMatchedCount) * 100, 2)
+            if ($expectedMatchedCountMin -lt 0 -and $expectedMatchedCountMax -lt 0 -and $expectedMatchedCount -gt 0) {
+                $expectedMatchedCountMin = $expectedMatchedCount
+                $expectedMatchedCountMax = $expectedMatchedCount
+            }
+            if ($expectedMatchedCountMin -lt 0 -and $expectedMatchedCountMax -ge 0) {
+                $expectedMatchedCountMin = $expectedMatchedCountMax
+            }
+            if ($expectedMatchedCountMax -lt 0 -and $expectedMatchedCountMin -ge 0) {
+                $expectedMatchedCountMax = $expectedMatchedCountMin
+            }
+
+            if ($expectedMatchedCountMin -ge 0 -and $expectedMatchedCountMax -ge 0) {
+                if ($runMetrics.MatchedCount -lt $expectedMatchedCountMin) {
+                    $denominator = [Math]::Max(1, $expectedMatchedCountMin)
+                    $matchedCountDriftPercent = [Math]::Round(([Math]::Abs($runMetrics.MatchedCount - $expectedMatchedCountMin) / [double]$denominator) * 100, 2)
+                } elseif ($runMetrics.MatchedCount -gt $expectedMatchedCountMax) {
+                    $denominator = [Math]::Max(1, $expectedMatchedCountMax)
+                    $matchedCountDriftPercent = [Math]::Round(([Math]::Abs($runMetrics.MatchedCount - $expectedMatchedCountMax) / [double]$denominator) * 100, 2)
+                } else {
+                    $matchedCountDriftPercent = 0
+                }
+
                 if ($matchedCountDriftPercent -gt $matchedToleranceToUse) {
-                    $null = $parityWarnParts.Add("MatchedCount drift exceeded tolerance. Expected $expectedMatchedCount, observed $($runMetrics.MatchedCount), drift $matchedCountDriftPercent%.")
+                    $null = $parityWarnParts.Add("MatchedCount drift exceeded tolerance. Expected range [$expectedMatchedCountMin,$expectedMatchedCountMax], observed $($runMetrics.MatchedCount), drift $matchedCountDriftPercent%.")
                 }
             }
 
             if ($null -ne $baselineCase -and $baselineCase.ExpectedReasonDistribution.Count -gt 0 -and $reasonStats.Total -gt 0) {
+                $reasonToleranceForCase = $reasonToleranceToUse
+                if ($baselineCase.ReasonDistributionTolerancePercent -ge 0) {
+                    $reasonToleranceForCase = [int]$baselineCase.ReasonDistributionTolerancePercent
+                }
                 $maxReasonDrift = 0
                 foreach ($reason in $baselineCase.ExpectedReasonDistribution.Keys) {
                     $expectedPct = [double]$baselineCase.ExpectedReasonDistribution[$reason]
@@ -531,7 +607,7 @@ try {
                     }
                 }
                 $reasonDistributionDriftPercent = [Math]::Round($maxReasonDrift, 2)
-                if ($reasonDistributionDriftPercent -gt $reasonToleranceToUse) {
+                if ($reasonDistributionDriftPercent -gt $reasonToleranceForCase) {
                     $null = $parityWarnParts.Add("Reason distribution drift exceeded tolerance. Max drift $reasonDistributionDriftPercent%.")
                 }
             }
@@ -548,10 +624,14 @@ try {
             File = $case.File
             Status = $statusText
             RunId = $lastRunId
+            BaselineLabel = $baselineLabelToUse
             MatchRowsForRun = $matchRowsForRun
             MatchedCountForRun = $runMetrics.MatchedCount
             AmbiguousCountForRun = $runMetrics.AmbiguousCount
             NoMatchCountForRun = $runMetrics.NoMatchCount
+            ReviewRequired = $runMetrics.ReviewRequired
+            ReviewFlagCount = $runMetrics.ReviewFlagCount
+            ReviewFlagSummary = $runMetrics.ReviewFlagSummary
             WarnCount = $logCounts.WarnCount
             WarnCountByComponent = $warnDetails.WarnCountByComponent
             TopWarnings = $warnDetails.TopWarnings
@@ -580,8 +660,8 @@ finally {
 
 Write-Host "Regression run summary:"
 $results |
-    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent |
-    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent -AutoSize
+    Select-Object Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel |
+    Format-Table -Property Source, Scenario, Passed, MatchedCountForRun, AmbiguousCountForRun, NoMatchCountForRun, ReviewRequired, ReviewFlagCount, WarnCount, WarnCountByComponent, TopWarnings, ErrorCount, ImporterWarnDelta, MatchedCountDriftPercent, ReasonDistributionDriftPercent, BaselineLabel -AutoSize
 
 $results | Export-Csv -Path $reportFullPath -NoTypeInformation
 Write-Host ("Regression report written: " + $reportFullPath)

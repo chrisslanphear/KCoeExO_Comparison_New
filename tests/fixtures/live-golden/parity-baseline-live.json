@@ -1,0 +1,37 @@
+{
+    "label": "live-golden-v1",
+    "defaults": {
+        "matched_count_tolerance_percent": 30,
+        "reason_distribution_tolerance_percent": 30
+    },
+    "cases": [
+        {
+            "source": "PTC",
+            "scenario": "Normal",
+            "expected_matched_count_min": 3,
+            "expected_matched_count_max": 20,
+            "expected_reason_distribution": {}
+        },
+        {
+            "source": "PWM",
+            "scenario": "Normal",
+            "expected_matched_count_min": 10,
+            "expected_matched_count_max": 60,
+            "expected_reason_distribution": {}
+        },
+        {
+            "source": "PRM",
+            "scenario": "Normal",
+            "expected_matched_count_min": 1,
+            "expected_matched_count_max": 20,
+            "expected_reason_distribution": {}
+        },
+        {
+            "source": "PWM",
+            "scenario": "Malformed",
+            "expected_matched_count_min": 10,
+            "expected_matched_count_max": 60,
+            "expected_reason_distribution": {}
+        }
+    ]
+}

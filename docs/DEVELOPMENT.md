@@ -32,24 +32,35 @@ Regression harness (outside Excel modules)
 
 Completed
 
-1. Parity checks now use `MatchedCount` and reason-distribution drift, not row-count proxy.
-2. Parity remains warn-only; harness hard-fails only operational defects/errors.
-3. Deterministic synthetic baseline is tracked in `tests/fixtures/synthetic/parity-baseline.json`.
-4. Stable row keys are implemented and used in match-output linkage.
-5. Config resolution is add-in-centric with workbook fallback only when add-in config is missing.
-6. Run-scoped warnings/errors are logged with `RunId` where context exists.
-7. Regression summary includes warning observability fields:
-8. `WarnCountByComponent`
-9. `TopWarnings`
-10. Live smoke tests support direct file-name parameters (no temp rename mapping needed).
-11. Config resolution behavior is script-verified:
-12. `powershell -ExecutionPolicy Bypass -File .\\scripts\\verify_config_resolution.ps1`
-13. Troubleshooting guide added:
-14. `docs/TROUBLESHOOTING.md`
+1. Data-integrity review flags are persisted per run (`ReviewRequired`, `ReviewFlagCount`, `ReviewFlagSummary` in `tbl_RunHistory`).
+2. Duplicate `SourceId|RecordId` rows with different normalized fingerprints are disambiguated using deterministic stable keys:
+   `SourceId|RecordId|DUP|<hash>`.
+3. Identity collisions now trigger review-required status while still allowing run completion/output generation.
+4. Match-output enrichment and baseline linkage now treat stable key as authoritative; `RecordId` fallback is used only when stable key is blank and is logged.
+5. Launcher run status now surfaces review-required completion and a run review panel (`Last Run Id`, `Review Required`, `Review Summary`).
+6. Regression harness parity supports matched-count ranges (`expected_matched_count_min/max`) and baseline labeling in output.
+7. Regression summary now includes run review metadata and baseline traceability (`ReviewRequired`, `ReviewFlagCount`, `ReviewFlagSummary`, `BaselineLabel`).
+8. Synthetic baseline upgraded to labeled/range-capable schema:
+   `tests/fixtures/synthetic/parity-baseline.json`.
+9. Live baseline profile path added:
+   `tests/fixtures/live-golden/parity-baseline-live.json`.
+10. Live baseline template generator added:
+    `powershell -ExecutionPolicy Bypass -File .\\scripts\\build_live_baseline_template.ps1`
+
+## Verification Commands
+
+1. Synthetic regression:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\run_regression.ps1`
+2. Synthetic regression with parity:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\run_regression.ps1 -EnableParityChecks`
+3. Live smoke with explicit file names:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\run_regression.ps1 -FixtureRoot "<folder>" -InternalFileName "<internal.csv>" -PtcFileName "<ptc.csv>" -PwmFileName "<pwm.csv>" -PrmFileName "<prm.csv>" -EnableParityChecks -ParityBaselinePath ".\\tests\\fixtures\\live-golden\\parity-baseline-live.json"`
+4. Config resolution verification:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\verify_config_resolution.ps1`
 
 ## Next Backlog
 
 1. Automate VBA export/import/build/sign scripts (replace placeholders in `scripts/export_vba.ps1`, `scripts/import_vba.ps1`, `scripts/build_addin.ps1`).
-2. Add source-specific live parity profiles and tolerances (separate from synthetic baseline).
-3. Run performance tests with expected production volumes and record runtime baselines.
-4. Introduce warning trend thresholds (reporting first, gating later if needed).
+2. Tune pinned live baseline ranges/reason distributions from approved production snapshots.
+3. Run performance tests with expected production volumes and capture runtime baselines.
+4. Add warning-trend thresholds (reporting first, optional gating later).

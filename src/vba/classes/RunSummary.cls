@@ -19,3 +19,6 @@ Public AmbiguousCount As Long
 Public NoMatchCount As Long
 Public DurationSeconds As Double
 Public Mode As String
+Public ReviewRequired As Boolean
+Public ReviewFlagCount As Long
+Public ReviewFlagSummary As String
