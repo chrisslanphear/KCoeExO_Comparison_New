@@ -59,6 +59,10 @@ Completed
    `powershell -ExecutionPolicy Bypass -File .\\scripts\\run_regression.ps1 -FixtureRoot "<folder>" -InternalFileName "<internal.csv>" -PtcFileName "<ptc.csv>" -PwmFileName "<pwm.csv>" -PrmFileName "<prm.csv>" -EnableParityChecks -ParityBaselinePath ".\\tests\\fixtures\\live-golden\\parity-baseline-live.json"`
 4. Config resolution verification:
    `powershell -ExecutionPolicy Bypass -File .\\scripts\\verify_config_resolution.ps1`
+5. UAT guardrail bundle (config + live regression + evidence snapshot):
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\run_uat_guardrails.ps1`
+6. UAT notes template:
+   `powershell -ExecutionPolicy Bypass -File .\\scripts\\new_uat_notes.ps1 -SessionLabel "packaged-flow"`
 
 ## Live Baseline Calibration Workflow
 
@@ -77,6 +81,7 @@ Guardrails
 - Freeze `main` for the UAT cycle (no feature changes during testing).
 - Use add-in/workbook paths that mirror real user setup.
 - Treat `ReviewRequired=True` as a controlled integrity signal, not a silent pass.
+- Use `docs/UAT_PLAYBOOK.md` as the required execution script for this cycle.
 
 UAT Scenarios
 1. Happy path: load internal file, select source + external file, run, confirm `Complete`.
@@ -90,6 +95,7 @@ Evidence To Capture
 - `dist/regression-summary.csv` from harness runs.
 - `tbl_RunHistory` review columns and `tbl_Log` filtered by run id.
 - Operator friction notes (where user hesitates or needs undocumented steps).
+- UAT evidence folder under `dist\\uat\\<timestamp>` from `run_uat_guardrails.ps1`.
 
 Defect Buckets For Triage
 1. Workflow confusion (UI wording, unclear next action).
@@ -107,5 +113,6 @@ Exit Criteria
 1. Execute formal UAT cycle using the scenarios/criteria above.
 2. Implement high-priority UAT fixes (likely launcher clarity + operator guidance).
 3. Automate VBA export/import/build/sign scripts (replace placeholders in `scripts/export_vba.ps1`, `scripts/import_vba.ps1`, `scripts/build_addin.ps1`).
-4. Run performance tests with expected production volumes and capture runtime baselines.
-5. Add warning-trend thresholds (reporting first, optional gating later).
+4. Add an independent secondary UAT pass by a non-builder operator.
+5. Run performance tests with expected production volumes and capture runtime baselines.
+6. Add warning-trend thresholds (reporting first, optional gating later).
