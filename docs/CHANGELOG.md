@@ -5,6 +5,7 @@ Changelog
 - Updated packaging docs to reference `templates\matcher_Dev.xlsm` as the template source.
 - Added explicit packaged-file verification and UAT notes-template preflight guidance.
 - Added add-in startup UX hooks (`Auto_Open`) to expose no-macro-dialog launcher entry points (`ClientMatcher` menu and `Ctrl+Shift+M`).
+- Added launcher UX simplification controls: `Review Last Run`, `Reset`, and explicit next-action guidance when review is required.
 
 2026-02-04
 - Phase 2 build: core engine, configs, workbook tables, and docs.

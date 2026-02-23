@@ -44,8 +44,8 @@ Regression Harness
 - Symptom: launcher shows `Complete (Review Required): <RunId>` and/or regression output shows `ReviewRequired = True`.
 - Cause: critical identity integrity signal (for example duplicate `SourceId|RecordId` with conflicting normalized identity, or stable-key collision handling).
 - Action:
-  - Filter `tbl_Log` by the run id.
-  - Start with `Component = Identity` entries.
+  - Click `Review Last Run` in `ClientMatcher_Launcher` to open a filtered review sheet for the run id.
+  - Start with `Component = Identity` entries in the review sheet.
   - Review `ReviewFlagSummary` in `tbl_RunHistory` and validate affected rows before downstream use.
 
 4. Warning spikes (for example PRM warnings)

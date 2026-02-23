@@ -14,7 +14,8 @@ Notes
 - For mixed rollout, pilot users can run from a local trusted folder first, then move to a shared synced path.
 - Non-technical users should start with the `ClientMatcher_Launcher` sheet and follow its steps.
 - Users can open the launcher with `Ctrl+Shift+M` (open-only) after the add-in is loaded.
-- If launcher status shows `Complete (Review Required)`, users should review `tbl_Log` entries for that `RunId` before using outputs.
+- If launcher status shows `Complete (Review Required)`, users should click `Review Last Run` before using outputs.
+- `Reset` clears only launcher input/status cells and does not delete run history, baseline, results, or logs.
 - Monthly internal data should be loaded via the launcher using a CSV or XLSX file.
 
 Packaging
