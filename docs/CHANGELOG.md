@@ -1,5 +1,12 @@
 Changelog
 
+2026-02-23
+- Standardized packaged artifact naming in docs to `KCoeExO_ComparisonTool_ADD-IN.xlam`.
+- Updated packaging docs to reference `templates\matcher_Dev.xlsm` as the template source.
+- Added explicit packaged-file verification and UAT notes-template preflight guidance.
+- Added add-in startup UX hooks (`Auto_Open`) to expose no-macro-dialog launcher entry points (`ClientMatcher` menu and `Ctrl+Shift+M`).
+- Added launcher UX simplification controls: `Review Last Run`, `Reset`, and explicit next-action guidance when review is required.
+
 2026-02-04
 - Phase 2 build: core engine, configs, workbook tables, and docs.
 
@@ -24,3 +31,6 @@ Changelog
 - Added live baseline assets: `tests/fixtures/live-golden/parity-baseline-live.json` and `scripts/build_live_baseline_template.ps1`.
 - Added observed reason-distribution export fields (`ReasonCountTotal`, `ObservedReasonDistribution`) to regression summary output for baseline calibration traceability.
 - Added `scripts/calibrate_live_baseline.ps1` to generate/update live baseline ranges and reason distributions from `dist/regression-summary.csv`.
+- Added `docs/UAT_PLAYBOOK.md` to formalize packaged add-in UAT execution, evidence capture, and triage severity policy.
+- Added `scripts/run_uat_guardrails.ps1` to run config verification + live regression and snapshot evidence into `dist/uat/<timestamp>`.
+- Added `scripts/new_uat_notes.ps1` to generate a structured UAT notes template per session.

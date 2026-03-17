@@ -2,6 +2,7 @@ Attribute VB_Name = "modLauncher"
 Option Explicit
 
 Private Const LAUNCHER_SHEET As String = "ClientMatcher_Launcher"
+Private Const REVIEW_SHEET As String = "ClientMatcher_Review"
 
 Public Sub modLauncher_Show()
     modLauncher_BuildSheet
@@ -39,6 +40,7 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("A20").Value2 = "Last Run Id"
     ws.Range("A21").Value2 = "Review Required"
     ws.Range("A22").Value2 = "Review Summary"
+    ws.Range("A23").Value2 = "Next Action"
 
     ws.Range("B6").Value2 = ""
     ws.Range("B7").Value2 = ""
@@ -48,11 +50,14 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("B20").Value2 = "(none)"
     ws.Range("B21").Value2 = "No"
     ws.Range("B22").Value2 = ""
+    ws.Range("B23").Value2 = ""
 
     ws.Range("E6").Value2 = "Browse..."
     ws.Range("E7").Value2 = "Load"
     ws.Range("E13").Value2 = "Browse..."
     ws.Range("E17").Value2 = "Run"
+    ws.Range("E18").Value2 = "Reset"
+    ws.Range("E20").Value2 = "Review Last Run"
 
     ws.Range("D6").Value2 = "CSV (or XLSX) with ClientName, Address1, City, State, Zip"
     ws.Range("D12").Value2 = "Choose the ExO source for this file"
@@ -63,7 +68,7 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("G7").Value2 = "2) Select the external source and file."
     ws.Range("G8").Value2 = "3) Click Run to generate matches."
     ws.Range("G10").Value2 = "If required headers are missing, the run stops and logs a warning."
-    ws.Range("G12").Value2 = "If Review Required = Yes, open the log table and filter by RunId."
+    ws.Range("G12").Value2 = "If Review Required = Yes, click Review Last Run to open a filtered review sheet."
     ws.Range("G13").Value2 = "Troubleshooting guide: docs/TROUBLESHOOTING.md"
 
     ws.Columns("A:H").ColumnWidth = 18
@@ -76,6 +81,7 @@ Public Sub modLauncher_BuildSheet()
     ws.Rows("17").RowHeight = 24
     ws.Rows("20:21").RowHeight = 22
     ws.Rows("22").RowHeight = 40
+    ws.Rows("23").RowHeight = 36
 
     ws.Range("A1").Font.Bold = True
     ws.Range("A1").Font.Size = 16
@@ -97,8 +103,8 @@ Public Sub modLauncher_BuildSheet()
     ws.Range("A6:A7").Font.Bold = True
     ws.Range("A12:A14").Font.Bold = True
     ws.Range("A12:A14").Font.Color = RGB(170, 30, 30)
-    ws.Range("A20:A22").Font.Bold = True
-    ws.Range("B22").WrapText = True
+    ws.Range("A20:A23").Font.Bold = True
+    ws.Range("B22:B23").WrapText = True
 
     ws.Range("D6:D13").Font.Color = RGB(90, 90, 90)
     ws.Range("D6:D13").Font.Size = 9
@@ -194,6 +200,41 @@ Public Sub modLauncher_Run()
     End If
 End Sub
 
+Public Sub modLauncher_ResetForNewRun()
+    Dim ws As Worksheet
+    Set ws = ActiveWorkbook.Worksheets(LAUNCHER_SHEET)
+
+    ws.Range("B6").Value2 = ""
+    ws.Range("B7").Value2 = ""
+    ws.Range("B12").Value2 = ""
+    ws.Range("B13").Value2 = ""
+    ws.Range("B14").Value2 = "EXACT"
+    ws.Range("B17").Value2 = "Ready"
+    ws.Range("B20").Value2 = "(none)"
+    ws.Range("B21").Value2 = "No"
+    ws.Range("B22").Value2 = ""
+    ws.Range("B23").Value2 = ""
+    ws.Range("B23").Font.Color = RGB(0, 0, 0)
+End Sub
+
+Public Sub modLauncher_ReviewLastRun()
+    Dim ws As Worksheet
+    Set ws = ActiveWorkbook.Worksheets(LAUNCHER_SHEET)
+
+    Dim runId As String
+    runId = Trim$(CStr(ws.Range("B20").Value2))
+    If Len(runId) = 0 Or runId = "(none)" Then
+        runId = GetLatestRunIdFromHistory()
+    End If
+
+    If Len(runId) = 0 Then
+        MsgBox "No run id is available to review yet.", vbInformation, "ClientMatcher"
+        Exit Sub
+    End If
+
+    BuildReviewSheetForRun runId, ws
+End Sub
+
 Private Sub ApplyDropdowns(ByRef ws As Worksheet)
     Dim sources As Variant
     sources = GetSourceLabels()
@@ -278,6 +319,16 @@ Private Sub AddButtons(ByRef ws As Worksheet)
     btn.Name = "cm_run"
     btn.TextFrame2.TextRange.Text = "Run"
     btn.OnAction = "modLauncher_Run"
+
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E18").Left, ws.Range("E18").Top, 90, 20)
+    btn.Name = "cm_reset"
+    btn.TextFrame2.TextRange.Text = "Reset"
+    btn.OnAction = "modLauncher_ResetForNewRun"
+
+    Set btn = ws.Shapes.AddShape(msoShapeRoundedRectangle, ws.Range("E20").Left, ws.Range("E20").Top, 120, 22)
+    btn.Name = "cm_review_last_run"
+    btn.TextFrame2.TextRange.Text = "Review Last Run"
+    btn.OnAction = "modLauncher_ReviewLastRun"
 End Sub
 
 Private Function SheetExists(ByVal sheetName As String) As Boolean
@@ -298,6 +349,7 @@ Private Sub UpdateRunStateCells(ByRef ws As Worksheet, ByRef summary As RunSumma
         ws.Range("B21").Value2 = "No"
     End If
     ws.Range("B22").Value2 = summary.ReviewFlagSummary
+    UpdateNextActionMessage ws, summary.ReviewRequired, summary.RunId
 End Sub
 
 Private Sub PopulateLastRunState(ByRef ws As Worksheet)
@@ -329,6 +381,7 @@ Private Sub PopulateLastRunState(ByRef ws As Worksheet)
     If reviewSummaryCol > 0 Then
         ws.Range("B22").Value2 = CStr(lo.DataBodyRange.Cells(rowIdx, reviewSummaryCol).Value2)
     End If
+    UpdateNextActionMessage ws, (ws.Range("B21").Value2 = "Yes"), CStr(ws.Range("B20").Value2)
 End Sub
 
 Private Function GetColumnIndex(ByRef lo As ListObject, ByVal columnName As String) As Long
@@ -340,3 +393,113 @@ Private Function GetColumnIndex(ByRef lo As ListObject, ByVal columnName As Stri
         End If
     Next i
 End Function
+
+Private Sub UpdateNextActionMessage(ByRef ws As Worksheet, ByVal reviewRequired As Boolean, ByVal runId As String)
+    If reviewRequired Then
+        ws.Range("B23").Value2 = "Review required. Click Review Last Run before using outputs." & vbLf & "RunId: " & runId
+        ws.Range("B23").Font.Color = RGB(170, 30, 30)
+    Else
+        ws.Range("B23").Value2 = ""
+        ws.Range("B23").Font.Color = RGB(0, 0, 0)
+    End If
+End Sub
+
+Private Function GetLatestRunIdFromHistory() As String
+    Dim lo As ListObject
+    Set lo = modUtils_GetListObject(ActiveWorkbook, "tbl_RunHistory")
+    If lo Is Nothing Or lo.DataBodyRange Is Nothing Then Exit Function
+
+    Dim runIdCol As Long
+    runIdCol = GetColumnIndex(lo, "RunId")
+    If runIdCol = 0 Then Exit Function
+
+    GetLatestRunIdFromHistory = CStr(lo.DataBodyRange.Cells(lo.DataBodyRange.Rows.Count, runIdCol).Value2)
+End Function
+
+Private Sub BuildReviewSheetForRun(ByVal runId As String, ByRef launcherSheet As Worksheet)
+    Dim lo As ListObject
+    Set lo = modUtils_GetListObject(ActiveWorkbook, "tbl_Log")
+    If lo Is Nothing Or lo.DataBodyRange Is Nothing Then
+        MsgBox "No log entries are available for review.", vbInformation, "ClientMatcher"
+        Exit Sub
+    End If
+
+    Dim runIdCol As Long, tsCol As Long, levelCol As Long, compCol As Long, msgCol As Long, detailsCol As Long
+    runIdCol = GetColumnIndex(lo, "RunId")
+    tsCol = GetColumnIndex(lo, "Timestamp")
+    levelCol = GetColumnIndex(lo, "Level")
+    compCol = GetColumnIndex(lo, "Component")
+    msgCol = GetColumnIndex(lo, "Message")
+    detailsCol = GetColumnIndex(lo, "Details")
+    If runIdCol = 0 Then
+        MsgBox "RunId column was not found in tbl_Log.", vbExclamation, "ClientMatcher"
+        Exit Sub
+    End If
+
+    Dim data As Variant
+    data = lo.DataBodyRange.Value2
+
+    Dim rowCount As Long, i As Long, matchCount As Long
+    rowCount = UBound(data, 1)
+    For i = 1 To rowCount
+        If CStr(data(i, runIdCol)) = runId Then matchCount = matchCount + 1
+    Next i
+
+    If matchCount = 0 Then
+        MsgBox "No log rows were found for RunId " & runId & ".", vbInformation, "ClientMatcher"
+        Exit Sub
+    End If
+
+    Dim outArr() As Variant
+    ReDim outArr(1 To matchCount, 1 To 6)
+
+    Dim outIdx As Long
+    outIdx = 0
+    For i = 1 To rowCount
+        If CStr(data(i, runIdCol)) = runId Then
+            outIdx = outIdx + 1
+            outArr(outIdx, 1) = runId
+            If tsCol > 0 Then outArr(outIdx, 2) = data(i, tsCol)
+            If levelCol > 0 Then outArr(outIdx, 3) = data(i, levelCol)
+            If compCol > 0 Then outArr(outIdx, 4) = data(i, compCol)
+            If msgCol > 0 Then outArr(outIdx, 5) = data(i, msgCol)
+            If detailsCol > 0 Then outArr(outIdx, 6) = data(i, detailsCol)
+        End If
+    Next i
+
+    Dim reviewWs As Worksheet
+    If SheetExists(REVIEW_SHEET) Then
+        Set reviewWs = ActiveWorkbook.Worksheets(REVIEW_SHEET)
+    Else
+        Set reviewWs = ActiveWorkbook.Worksheets.Add(After:=ActiveWorkbook.Worksheets(ActiveWorkbook.Worksheets.Count))
+        reviewWs.Name = REVIEW_SHEET
+    End If
+
+    Do While reviewWs.ListObjects.Count > 0
+        reviewWs.ListObjects(1).Delete
+    Loop
+    reviewWs.Cells.Clear
+
+    reviewWs.Range("A1").Resize(1, 6).Value2 = Array("RunId", "Timestamp", "Level", "Component", "Message", "Details")
+    reviewWs.Range("A2").Resize(matchCount, 6).Value2 = outArr
+
+    Dim rng As Range
+    Set rng = reviewWs.Range("A1").Resize(matchCount + 1, 6)
+    Dim reviewTable As ListObject
+    Set reviewTable = reviewWs.ListObjects.Add(xlSrcRange, rng, , xlYes)
+    reviewTable.Name = "tbl_RunReview"
+
+    reviewWs.Columns("A").ColumnWidth = 26
+    reviewWs.Columns("B").ColumnWidth = 20
+    reviewWs.Columns("C").ColumnWidth = 10
+    reviewWs.Columns("D").ColumnWidth = 16
+    reviewWs.Columns("E").ColumnWidth = 50
+    reviewWs.Columns("F").ColumnWidth = 90
+
+    reviewWs.Range("A1:F1").Font.Bold = True
+    reviewWs.Range("F:F").WrapText = True
+    reviewWs.Rows("2:" & CStr(matchCount + 1)).RowHeight = 30
+
+    launcherSheet.Range("B23").Value2 = "Review sheet opened for RunId " & runId & "."
+    reviewWs.Activate
+End Sub
